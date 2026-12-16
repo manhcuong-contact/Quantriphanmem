@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+:root {
+  --espresso: #3B2A20;
+  --espresso-soft: #5A4336;
+  --cream: #F5EBDD;
+  --cream-light: #FCF8F2;
+  --caramel: #B9783F;
+  --forest: #2F5D50;
+  --brick-red: #B44332;
+  --border-warm: #E2D2BE;
+}
+
+@theme inline {
+  --color-espresso: var(--espresso);
+  --color-espresso-soft: var(--espresso-soft);
+  --color-cream: var(--cream);
+  --color-cream-light: var(--cream-light);
+  --color-caramel: var(--caramel);
+  --color-forest: var(--forest);
+  --color-brick-red: var(--brick-red);
+  --color-border-warm: var(--border-warm);
+  --font-display: var(--font-be-vietnam);
+  --font-sans: var(--font-be-vietnam);
+}
+
+body {
+  background-color: var(--cream);
+  color: var(--espresso);
+  font-family: var(--font-be-vietnam), system-ui, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
