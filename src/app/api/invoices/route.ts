@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireUserWithPermission } from '@/lib/auth/session';
@@ -22,6 +23,7 @@ const CreateInvoiceSchema = z.object({
 });
 
 export async function GET() {
+  await cookies();
   try {
     const user = await requireUserWithPermission('view_orders');
     return await withServerErpStore(() =>

@@ -18,7 +18,7 @@
   - [`tests/stage7-kpi-assistant.test.ts`](tests/stage7-kpi-assistant.test.ts): 2/2 test pass (tổng 39/39 test pass)
 
 ## Giai đoạn 8 (đang thực hiện)
-- [x] Kiểm thử đơn vị: `npm test` — 56/56 pass; lint, typecheck và build pass
+- [x] Kiểm thử đơn vị: `npm test` — 57/57 pass; lint, typecheck và build pass
 - [x] Playwright: `npm run test:e2e` — 2/2 pass; kiểm tra API yêu cầu đăng nhập và luồng yêu cầu mẫu → chờ duyệt → duyệt → hoàn tất
 - [x] Thêm Supabase persistence cho ERP state, khóa RLS cho truy cập server-side, revision check chống ghi đè đồng thời
 - [x] Tài liệu hóa migration `003`, biến môi trường và smoke test triển khai

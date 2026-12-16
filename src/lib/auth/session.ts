@@ -121,30 +121,21 @@ export async function getCurrentUser(): Promise<User | null> {
     const allowedEmail = process.env.AUTH_OPERATOR_EMAIL?.trim();
     if (!allowedEmail || !hasSupabaseAuthConfig()) return null;
 
-    try {
-      const supabase = await createSupabaseServerClient();
-      const { data, error } = await supabase.auth.getUser();
-      if (error) {
-        if (
-          error.name === 'AuthSessionMissingError' ||
-          error.status === 400 ||
-          error.status === 401 ||
-          error.status === 403
-        ) {
-          return null;
-        }
-        console.error('[auth] Supabase getUser failed:', error.message);
-        throw new AuthServiceUnavailableError();
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.auth.getUser();
+    if (error) {
+      if (
+        error.name === 'AuthSessionMissingError' ||
+        error.status === 400 ||
+        error.status === 401 ||
+        error.status === 403
+      ) {
+        return null;
       }
-      return getAllowedOperator(data.user?.email, allowedEmail);
-    } catch (error) {
-      if (error instanceof AuthServiceUnavailableError) throw error;
-      console.error(
-        '[auth] Supabase session verification failed:',
-        error instanceof Error ? error.message : String(error)
-      );
+      console.error('[auth] Supabase getUser failed:', error.message);
       throw new AuthServiceUnavailableError();
     }
+    return getAllowedOperator(data.user?.email, allowedEmail);
   }
 
   const cookieStore = await cookies();

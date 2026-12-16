@@ -1,9 +1,11 @@
+import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { requireUserWithPermission } from '@/lib/auth/session';
 import { handleApiError } from '@/lib/http/api-error';
 import { listAllSkills } from '@/lib/skills/loader';
 
 export async function GET() {
+  await cookies();
   try {
     await requireUserWithPermission('view_skills');
     const skills = listAllSkills().map((s) => ({

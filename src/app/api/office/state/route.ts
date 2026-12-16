@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import { handleApiError } from '@/lib/http/api-error';
@@ -23,6 +24,7 @@ export interface OfficeCharacterState {
 }
 
 export async function GET() {
+  await cookies();
   try {
     const user = await getCurrentUser();
     if (!user) throw new UnauthorizedError();
