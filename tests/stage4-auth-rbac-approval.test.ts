@@ -7,6 +7,7 @@ import {
   assertPermission,
 } from '@/lib/auth/permissions';
 import { createSessionToken, verifySessionToken } from '@/lib/auth/session';
+import { approveOrderAsAIDirector } from '@/lib/agents/ai-director';
 import { calculateAvailableBudget } from '@/lib/procurement/budget-and-po';
 import { ErpStore } from '@/lib/store/erp-store';
 
@@ -107,6 +108,42 @@ describe('Giai đoạn 4: Idempotency, Chống tự duyệt, Duyệt 2 lần & T
     expect(() => store.approveOrder(director, first.po.id, 'Duyệt lần 2')).toThrow(
       /không thể duyệt lại/
     );
+  });
+
+  it('AI Giám đốc tự duyệt đơn đạt ngân sách nhưng không bỏ qua đơn cần sửa', () => {
+    const { store, buyer, director, deptOps, sup, prod } = createFresh();
+    const normalOrder = store.createOrder(buyer, {
+      departmentId: deptOps.id,
+      supplierId: sup.id,
+      expectedDeliveryDate: null,
+      isAiGenerated: true,
+      notes: 'Đề xuất nằm trong ngân sách',
+      submitForApproval: true,
+      items: [{ productId: prod.id, qtyOrdered: 10, unitPriceVnd: 195000 }],
+    });
+
+    const approved = approveOrderAsAIDirector(
+      store,
+      normalOrder.po.id,
+      'Auditor xác nhận ngân sách khả dụng.'
+    );
+    expect(approved.po.status).toBe('approved');
+    expect(approved.po.approvedBy).toBe(director.id);
+    expect(approved.approvals[0].comment).toContain('AI Giám đốc Lan Anh');
+
+    const overBudgetOrder = store.createOrder(buyer, {
+      departmentId: deptOps.id,
+      supplierId: sup.id,
+      expectedDeliveryDate: null,
+      isAiGenerated: true,
+      notes: 'Đề xuất vượt ngân sách',
+      submitForApproval: true,
+      items: [{ productId: prod.id, qtyOrdered: 1000, unitPriceVnd: 195000 }],
+    });
+    expect(overBudgetOrder.po.status).toBe('needs_revision');
+    expect(() =>
+      approveOrderAsAIDirector(store, overBudgetOrder.po.id, 'Tự động duyệt')
+    ).toThrow(/chỉ duyệt đơn đang chờ duyệt/);
   });
 
   it('xử lý 2 đơn tranh cùng ngân sách, sửa đơn sau duyệt và đặt lại demo', () => {

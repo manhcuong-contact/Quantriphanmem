@@ -13,7 +13,7 @@ async function OfficeContent() {
   await connection();
   const user = await getCurrentUser();
   if (!user) redirect('/login?next=/office');
-  if (!hasPermission(user.role, 'approve_reject_po')) {
+  if (!hasPermission(user.role, 'run_agents')) {
     redirect('/login?next=/office&reason=operator');
   }
 
@@ -33,7 +33,14 @@ async function OfficeContent() {
   }
 
   const pendingApprovals = orders.filter((o) => o.po.status === 'pending_approval');
-  const approvedOrders = orders.filter((o) => o.po.status === 'approved');
+  const directorId = snap.users.find((candidate) => candidate.role === 'director')?.id;
+  const approvedOrders = orders.filter(
+    (o) =>
+      o.po.approvedBy === directorId &&
+      ['approved', 'sent', 'partially_received', 'received', 'reconciled', 'paid'].includes(
+        o.po.status
+      )
+  );
 
   const buildChar = (
     id: OfficeCharacterState['id'],
@@ -48,14 +55,23 @@ async function OfficeContent() {
         name,
         roleTitle,
         deskTitle,
-        status: pendingApprovals.length > 0 ? 'waiting_approval' : approvedOrders.length > 0 ? 'completed' : 'waiting',
+        status:
+          pendingApprovals.length > 0
+            ? 'waiting_approval'
+            : approvedOrders.length > 0
+              ? 'completed'
+              : 'waiting',
         activeSkill: pendingApprovals.length > 0 ? 'director-briefing' : null,
         inputSummary:
           pendingApprovals.length > 0
-            ? `${pendingApprovals.length} đơn đang chờ duyệt`
+            ? `${pendingApprovals.length} đơn đang chờ AI Giám đốc duyệt`
             : 'Không có đơn chờ duyệt',
         outputSummary: approvedOrders[0]?.po.poNumber ?? 'Sẵn sàng phê duyệt',
-        reasoning: fallbackReason,
+        reasoning: pendingApprovals.length > 0
+          ? 'Đề xuất đang chờ AI Giám đốc kiểm tra điều kiện ngân sách.'
+          : approvedOrders.length > 0
+            ? `AI Giám đốc đã duyệt ${approvedOrders[0].po.poNumber}.`
+            : fallbackReason,
         confidence: 1,
         durationMs: 0,
         skillsUsed: [],
@@ -129,9 +145,9 @@ async function OfficeContent() {
     buildChar(
       'director',
       'Lan Anh',
-      'Giám đốc',
-      'Phòng Giám đốc (cửa sổ quầy pha chế)',
-      'Kiểm tra tổng thể và đóng dấu phê duyệt đơn hàng.'
+      'AI Giám đốc',
+      'Phòng Giám đốc AI (cửa sổ quầy pha chế)',
+      'Tự động phê duyệt PO đạt ngân sách và quy tắc kiểm soát.'
     ),
   ];
 

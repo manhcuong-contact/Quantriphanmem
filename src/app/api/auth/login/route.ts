@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getAllowedOperator } from '@/lib/auth/operator';
+import { DEMO_OPERATOR_EMAIL, getAllowedOperator } from '@/lib/auth/operator';
 import { isDemoLoginEnabled } from '@/lib/auth/mode';
 import { ROLE_LABELS } from '@/lib/auth/permissions';
 import {
@@ -45,8 +45,8 @@ export async function POST(req: NextRequest) {
 
   if (isDemoLoginEnabled() && isEmptyObject(body)) {
     const operator = getAllowedOperator(
-      'giamdoc@suongmaicoffee.vn',
-      'giamdoc@suongmaicoffee.vn'
+      DEMO_OPERATOR_EMAIL,
+      DEMO_OPERATOR_EMAIL
     );
     if (!operator) {
       return NextResponse.json(

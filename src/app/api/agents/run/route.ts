@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { runProcurementOrchestrator } from '@/lib/agents/orchestrator';
+import { approveOrderAsAIDirector } from '@/lib/agents/ai-director';
 import { requireUserWithPermission } from '@/lib/auth/session';
 import { handleApiError } from '@/lib/http/api-error';
 import { checkAgentRateLimit } from '@/lib/rate-limit';
@@ -49,6 +50,7 @@ export async function POST(req: NextRequest) {
       const result = await runProcurementOrchestrator(parsed.data, store.getSnapshot());
 
       let savedOrderId: string | null = null;
+      let finalPOStatus = result.finalPOStatus;
       if (parsed.data.createOrderInStore && result.draftPO) {
         const created = store.createOrder(user, {
           departmentId: result.draftPO.departmentId,
@@ -68,9 +70,18 @@ export async function POST(req: NextRequest) {
           agentRuns: result.runs,
         });
         savedOrderId = created.po.id;
+        finalPOStatus = created.po.status;
+        if (created.po.status === 'pending_approval') {
+          approveOrderAsAIDirector(
+            store,
+            created.po.id,
+            'Auditor đã xác nhận ngân sách khả dụng và trạng thái đơn hợp lệ.'
+          );
+          finalPOStatus = 'approved';
+        }
       }
 
-      return NextResponse.json({ ...result, savedOrderId });
+      return NextResponse.json({ ...result, finalPOStatus, savedOrderId });
     });
   } catch (err) {
     return handleApiError(err);

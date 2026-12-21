@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { buildSeedDataset } from '@/data/seed';
-import { getAllowedOperator } from '@/lib/auth/operator';
+import { DEMO_OPERATOR_EMAIL, getAllowedOperator } from '@/lib/auth/operator';
 import { isDemoLoginEnabled } from '@/lib/auth/mode';
 import {
   createSupabaseServerClient,
@@ -147,7 +147,16 @@ export async function getCurrentUser(): Promise<User | null> {
     return null;
   }
 
-  const user = findDemoUserByEmailOrId(payload.userId);
+  const isDemoOperator =
+    payload.email.trim().toLowerCase() === DEMO_OPERATOR_EMAIL;
+  const demoOperator = getAllowedOperator(payload.email, DEMO_OPERATOR_EMAIL);
+  if (
+    isDemoOperator &&
+    (!demoOperator || demoOperator.id !== payload.userId || demoOperator.role !== payload.role)
+  ) {
+    return null;
+  }
+  const user = isDemoOperator ? demoOperator : findDemoUserByEmailOrId(payload.userId);
   if (
     !user ||
     !user.isActive ||

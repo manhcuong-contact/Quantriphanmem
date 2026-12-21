@@ -16,9 +16,10 @@ describe('single-operator authentication configuration', () => {
     expect(isDemoLoginEnabled()).toBe(false);
   });
 
-  it('maps only the allowlisted Supabase email to the director account', () => {
+  it('maps only the allowlisted Supabase email to the operations coordinator account', () => {
     const operator = getAllowedOperator('Director@mc-coffe.example', 'director@mc-coffe.example');
-    expect(operator?.role).toBe('director');
+    expect(operator?.role).toBe('buyer');
+    expect(operator?.fullName).toBe('Điều phối vận hành');
     expect(operator?.email).toBe('director@mc-coffe.example');
     expect(getAllowedOperator('other@mc-coffe.example', 'director@mc-coffe.example')).toBeNull();
     expect(getAllowedOperator('director@mc-coffe.example', undefined)).toBeNull();

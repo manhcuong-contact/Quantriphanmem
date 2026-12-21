@@ -76,8 +76,8 @@ export default function LoginSelector({
           </p>
         )}
         <p className="text-sm leading-6 text-espresso-soft">
-          Một tài khoản điều hành duy nhất để gửi yêu cầu, theo dõi các Agent và duyệt PO. Các Agent
-          kho, mua hàng và kế toán tự phối hợp; bạn không cần đổi qua lại giữa năm tài khoản.
+          Một tài khoản điều phối để gửi yêu cầu và theo dõi các Agent. Lan Anh (AI Giám đốc) tự
+          duyệt đơn đạt ngân sách; trường hợp ngoại lệ sẽ được báo rõ để xử lý.
         </p>
         {demoLoginEnabled ? (
           <button

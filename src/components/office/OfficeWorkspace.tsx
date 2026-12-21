@@ -38,7 +38,7 @@ const STATUS_BADGE: Record<OfficeCharacterState['status'], { text: string; cls: 
   transferring: { text: '✉ Đang di chuyển', cls: 'bg-forest text-white' },
   completed: { text: '✓ Hoàn tất', cls: 'bg-forest text-white' },
   error: { text: '⚠ Cần xử lý', cls: 'bg-brick-red text-white' },
-  waiting_approval: { text: '✍ Chờ duyệt', cls: 'bg-caramel text-white' },
+  waiting_approval: { text: '✍ AI Giám đốc xét duyệt', cls: 'bg-caramel text-white' },
 };
 
 const HOME_STATIONS: OfficeStationId[] = [
@@ -122,8 +122,6 @@ export default function OfficeWorkspace({
   const [runningPipeline, setRunningPipeline] = useState(false);
   const [autopilotSteps, setAutopilotSteps] = useState<AutoPilotStep[]>([]);
   const [activeStepIndex, setActiveStepIndex] = useState<number>(-1);
-  const [workflowPOId, setWorkflowPOId] = useState<string | null>(null);
-  const [workflowApproved, setWorkflowApproved] = useState(false);
   const [transferPair, setTransferPair] = useState<{
     from: OfficeStationId;
     to: OfficeStationId;
@@ -264,8 +262,6 @@ export default function OfficeWorkspace({
     timersRef.current = [];
     setRunningPipeline(true);
     setAutopilotSteps([]);
-    setWorkflowPOId(null);
-    setWorkflowApproved(false);
     setActiveStepIndex(0);
     agentLocationsRef.current = { ...INITIAL_AGENT_LOCATIONS };
     setCharacterPaths({});
@@ -292,31 +288,13 @@ export default function OfficeWorkspace({
       }
 
       const steps: AutoPilotStep[] = json.steps ?? [];
-      const waiting = steps.some((step) => step.status === 'waiting_approval');
-      setWorkflowPOId(json.poId ?? null);
-      await animateSteps(
-        steps.filter((step) => step.status !== 'waiting_approval'),
-        steps,
-        0,
-        false
+      await animateSteps(steps, steps, 0, false);
+      setActivityLog(
+        json.finalStatus === 'paid'
+          ? `Hoàn tất ${json.poNumber}: ${steps[steps.length - 1]?.detail ?? 'Các Agent đã hoàn tất xử lý.'}`
+          : steps[steps.length - 1]?.detail ??
+              `Agent đã xử lý yêu cầu. Trạng thái: ${json.finalStatus}.`
       );
-      if (waiting) {
-        setCharacters((prev) =>
-          prev.map((character) =>
-            character.id === 'director'
-              ? { ...character, status: 'waiting_approval' }
-              : character
-          )
-        );
-        setActivityLog(
-          `Đề xuất ${json.poNumber} đã sẵn sàng. Bạn duyệt bước cuối để Agent tiếp tục.`
-        );
-      } else {
-        setActivityLog(
-          steps[steps.length - 1]?.detail ??
-            `Agent đã xử lý yêu cầu. Trạng thái: ${json.finalStatus}.`
-        );
-      }
       if (json.demoBanner) {
         setActivityLog((current) => `${current} · ${json.demoBanner}`);
       }
@@ -325,96 +303,6 @@ export default function OfficeWorkspace({
       setRunningPipeline(false);
       setActivityLog(
         error instanceof Error ? error.message : 'Không thể chạy quy trình tự động.'
-      );
-    }
-  }
-
-  async function handleApproval(decision: 'approved' | 'needs_revision' | 'rejected') {
-    if (!workflowPOId) return;
-    setRunningPipeline(true);
-
-    try {
-      if (!workflowApproved) {
-        const approvalRes = await fetch(`/api/orders/${workflowPOId}/approve`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            decision,
-            comment:
-              decision === 'approved'
-                ? 'Chủ doanh nghiệp duyệt đề xuất; Agent tiếp tục xử lý.'
-                : decision === 'needs_revision'
-                  ? 'Yêu cầu Agent điều chỉnh đề xuất.'
-                  : 'Chủ doanh nghiệp từ chối đề xuất.',
-          }),
-        });
-        const approval = await approvalRes.json();
-        if (!approvalRes.ok) {
-          if (approvalRes.status === 401 || approvalRes.status === 403) {
-            router.push('/login?next=/office&reason=operator');
-            return;
-          }
-          throw new Error(approval.error || 'Không thể cập nhật quyết định phê duyệt.');
-        }
-
-        if (decision !== 'approved') {
-          setAutopilotSteps((steps) =>
-            steps.map((step) =>
-              step.status === 'waiting_approval'
-                ? {
-                    ...step,
-                    status: decision === 'rejected' ? 'blocked' : 'warning',
-                    title:
-                      decision === 'rejected'
-                        ? 'Đề xuất bị từ chối'
-                        : 'Cần điều chỉnh đề xuất',
-                    detail:
-                      decision === 'rejected'
-                        ? 'Quy trình dừng theo quyết định của bạn.'
-                        : 'Đề xuất đã được trả lại để điều chỉnh.',
-                  }
-                : step
-            )
-          );
-          setWorkflowPOId(null);
-          setActivityLog(
-            decision === 'rejected'
-              ? 'Bạn đã từ chối đề xuất. Agent không thực hiện các bước tiếp theo.'
-              : 'Đã yêu cầu điều chỉnh. Hãy nhập yêu cầu mới để chạy lại Agent.'
-          );
-          setRunningPipeline(false);
-          await refreshOfficeState();
-          return;
-        }
-
-        setWorkflowApproved(true);
-      }
-
-      const continueRes = await fetch('/api/workflow/autopilot', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'continue', poId: workflowPOId }),
-      });
-      const continuation = await continueRes.json();
-      if (!continueRes.ok) {
-        throw new Error(continuation.error || 'Không thể tiếp tục quy trình.');
-      }
-
-      const nextSteps: AutoPilotStep[] = continuation.steps ?? [];
-      const priorSteps = autopilotSteps.filter((step) => step.stepNumber < 5);
-      await animateSteps(nextSteps, [...priorSteps, ...nextSteps], 4, true);
-      setWorkflowPOId(null);
-      setWorkflowApproved(false);
-      setActivityLog(
-        continuation.finalStatus === 'paid'
-          ? `Hoàn tất ${continuation.poNumber}: các Agent đã nhận hàng, đối chiếu và ghi nhận thanh toán.`
-          : `Quy trình tạm dừng: ${nextSteps[nextSteps.length - 1]?.detail ?? continuation.finalStatus}.`
-      );
-      await refreshOfficeState();
-    } catch (error) {
-      setRunningPipeline(false);
-      setActivityLog(
-        error instanceof Error ? error.message : 'Không thể xử lý bước phê duyệt.'
       );
     }
   }
@@ -741,7 +629,7 @@ export default function OfficeWorkspace({
                       key={example.label}
                       type="button"
                       onClick={() => setRequestText(example.request)}
-                      disabled={runningPipeline || workflowPOId !== null}
+                      disabled={runningPipeline}
                       className="rounded-full border border-border-warm bg-white px-2.5 py-1 text-[10px] font-semibold text-espresso hover:border-forest hover:text-forest disabled:opacity-50"
                     >
                       {example.label}
@@ -761,7 +649,7 @@ export default function OfficeWorkspace({
                 />
                 <span className="block text-[10px] leading-4 text-espresso-soft">
                   Gemini hỗ trợ diễn giải; tính toán tồn kho, nhà cung cấp và ngân sách theo quy tắc
-                  hệ thống. Đơn chỉ được gửi sau khi bạn duyệt.
+                  hệ thống. AI Giám đốc Lan Anh tự duyệt khi ngân sách và các quy tắc kiểm soát đều đạt.
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -770,7 +658,6 @@ export default function OfficeWorkspace({
                   onClick={handleRunAutopilot}
                   disabled={
                     runningPipeline ||
-                    workflowPOId !== null ||
                     requestText.trim().length < 5
                   }
                   className="rounded-xl bg-espresso px-4 py-2 text-xs font-semibold text-cream-light hover:bg-espresso-soft disabled:opacity-50"
@@ -785,48 +672,6 @@ export default function OfficeWorkspace({
                 </Link>
               </div>
 
-              {workflowPOId &&
-                autopilotSteps.some((step) => step.status === 'waiting_approval') && (
-                  <div className="rounded-xl border border-caramel/40 bg-caramel/10 p-2.5">
-                    <p className="text-xs font-semibold text-espresso">
-                      Agent đã dừng tại bước cần bạn phê duyệt. Chưa gửi đơn cho nhà cung cấp.
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleApproval('approved')}
-                        disabled={runningPipeline}
-                        className="rounded-lg bg-forest px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
-                      >
-                        {runningPipeline
-                          ? 'Đang xử lý...'
-                          : workflowApproved
-                            ? 'Tiếp tục quy trình'
-                            : 'Duyệt & cho Agent tiếp tục'}
-                      </button>
-                      {!workflowApproved && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handleApproval('needs_revision')}
-                            disabled={runningPipeline}
-                            className="rounded-lg border border-caramel bg-white px-3 py-1.5 text-xs font-semibold text-espresso disabled:opacity-50"
-                          >
-                            Yêu cầu chỉnh sửa
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleApproval('rejected')}
-                            disabled={runningPipeline}
-                            className="rounded-lg border border-brick-red/40 bg-white px-3 py-1.5 text-xs font-semibold text-brick-red disabled:opacity-50"
-                          >
-                            Từ chối
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                )}
             </div>
           )}
         </section>
@@ -868,7 +713,7 @@ export default function OfficeWorkspace({
                       {step.status === 'blocked'
                         ? '⚠ Đã dừng'
                         : step.status === 'waiting_approval'
-                          ? '✍ Chờ bạn duyệt'
+                          ? '✍ AI Giám đốc xét duyệt'
                           : step.status === 'warning'
                             ? '⚠ Cần xử lý'
                             : '✓ Hoàn tất'}

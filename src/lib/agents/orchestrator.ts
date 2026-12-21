@@ -591,7 +591,7 @@ ${wrapUntrustedData('supplier_note', req.untrustedSupplierNote)}
 
     if (check.passed) {
       finalPOStatus = 'pending_approval';
-      let auditorMsg = `${check.message} Đề xuất chuyển Giám đốc phê duyệt.`;
+      let auditorMsg = `${check.message} AI Giám đốc Lan Anh sẽ tự phê duyệt theo chính sách ngân sách.`;
       if (modeUsed === 'gemini') {
         const sysPrompt = buildAgentSystemPrompt('auditor', undefined, req.skillsRoot);
         const gem = await callGeminiStructured({
@@ -600,7 +600,7 @@ ${wrapUntrustedData('supplier_note', req.untrustedSupplierNote)}
           schema: AuditorNarrativeSchema,
         });
         if (gem.ok && gem.data) {
-          auditorMsg = `${gem.data.recommendation} — ${gem.data.reasoning}`;
+          auditorMsg = `${gem.data.recommendation} — ${gem.data.reasoning} AI Giám đốc Lan Anh tự phê duyệt theo chính sách ngân sách.`;
         } else {
           fallbackToDemo(gem.errorMessage ?? 'Gemini không trả về kết quả.');
         }
@@ -612,7 +612,7 @@ ${wrapUntrustedData('supplier_note', req.untrustedSupplierNote)}
         poId: null,
         agentName: 'auditor',
         stepOrder: runs.length + 1,
-        status: 'waiting_approval',
+        status: 'completed',
         inputSummary: `Kiểm ngân sách phòng ${department.name}`,
         outputJson: { ...budgetSummary },
         reasoning: auditorMsg,

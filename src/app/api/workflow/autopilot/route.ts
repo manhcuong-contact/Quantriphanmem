@@ -3,23 +3,19 @@ import { z } from 'zod';
 import { requireUserWithPermission } from '@/lib/auth/session';
 import { resolveProcurementRequest } from '@/lib/agents/procurement-request';
 import { runProcurementOrchestrator } from '@/lib/agents/orchestrator';
+import { approveOrderAsAIDirector, getAIDirector } from '@/lib/agents/ai-director';
+import { checkBudgetForAmount } from '@/lib/procurement/budget-and-po';
 import { getServerErpStore, withServerErpStore } from '@/lib/store/server-erp-store';
 import { addDaysVN, formatVND } from '@/lib/timezone';
 import { handleApiError } from '@/lib/http/api-error';
 import type { Payment, PurchaseOrder, UserRole } from '@/types/domain';
 import type { OfficeStationId } from '@/app/api/office/state/route';
 
-const WorkflowActionSchema = z.discriminatedUnion('action', [
-  z.object({
-    action: z.literal('start'),
-    request: z.string().trim().min(5).max(1000),
-    requestId: z.string().uuid(),
-  }),
-  z.object({
-    action: z.literal('continue'),
-    poId: z.string().uuid(),
-  }),
-]);
+const WorkflowActionSchema = z.object({
+  action: z.literal('start'),
+  request: z.string().trim().min(5).max(1000),
+  requestId: z.string().uuid(),
+});
 
 export interface AutoPilotStep {
   stepNumber: number;
@@ -42,7 +38,7 @@ function getSystemUser(
   return user;
 }
 
-function createApprovalSteps(poNumber: string, totalAmountVnd: number): AutoPilotStep[] {
+function createInitialSteps(poNumber: string, totalAmountVnd: number): AutoPilotStep[] {
   return [
     {
       stepNumber: 1,
@@ -77,19 +73,39 @@ function createApprovalSteps(poNumber: string, totalAmountVnd: number): AutoPilo
       actorLabel: 'Hoa (Kiểm soát ngân sách)',
       targetZoneId: 'director',
       title: 'Kiểm tra ngân sách',
-      detail: 'Ngân sách đạt yêu cầu; đề xuất đang chờ bạn phê duyệt.',
+      detail: `Ngân sách đạt yêu cầu cho đề xuất ${formatVND(totalAmountVnd)}.`,
       status: 'completed',
     },
-    {
-      stepNumber: 5,
-      actorId: 'director',
-      actorLabel: 'Bạn (Giám đốc)',
-      targetZoneId: 'director',
-      title: `Chờ phê duyệt ${poNumber}`,
-      detail: 'Agent sẽ chỉ gửi đơn và tiếp tục xử lý sau khi bạn duyệt bước này.',
-      status: 'waiting_approval',
-    },
   ];
+}
+
+function getBudgetGateReason(
+  store: ReturnType<typeof getServerErpStore>,
+  poId: string
+): string {
+  const snapshot = store.getSnapshot();
+  const po = snapshot.purchaseOrders.find((candidate) => candidate.id === poId);
+  if (!po) throw new Error('Không tìm thấy đơn hàng để kiểm tra ngân sách.');
+  const budget = snapshot.budgets.find(
+    (candidate) =>
+      candidate.departmentId === po.departmentId && candidate.fiscalMonth === po.budgetMonth
+  );
+  if (!budget) throw new Error(`Không tìm thấy ngân sách cho đơn ${po.poNumber}.`);
+  return checkBudgetForAmount(budget, po.totalAmountVnd).message;
+}
+
+async function continueAfterAIDecision(poId: string) {
+  const response = await continueWorkflow(poId);
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.error || 'AI Giám đốc đã duyệt nhưng không thể tiếp tục quy trình.');
+  }
+  return result as {
+    finalStatus: PurchaseOrder['status'];
+    poId: string;
+    poNumber: string;
+    steps: AutoPilotStep[];
+  };
 }
 
 async function startWorkflow(request: string, requestId: string) {
@@ -97,10 +113,38 @@ async function startWorkflow(request: string, requestId: string) {
   const snap = store.getSnapshot();
   const existing = snap.purchaseOrders.find((po) => po.idempotencyKey === `autopilot-${requestId}`);
   if (existing) {
-    const steps =
+    const steps = createInitialSteps(existing.poNumber, existing.totalAmountVnd);
+    if (existing.status === 'pending_approval') {
+      approveOrderAsAIDirector(
+        store,
+        existing.id,
+        'Auditor đã xác nhận ngân sách khả dụng và trạng thái đơn hợp lệ.'
+      );
+    }
+    if (
+      ['approved', 'sent', 'partially_received', 'received', 'reconciled'].includes(
+        existing.status
+      ) ||
       existing.status === 'pending_approval'
-        ? createApprovalSteps(existing.poNumber, existing.totalAmountVnd)
-        : [];
+    ) {
+      const continuation = await continueAfterAIDecision(existing.id);
+      return NextResponse.json({
+        request,
+        finalStatus: continuation.finalStatus,
+        poId: existing.id,
+        poNumber: existing.poNumber,
+        totalAmountVnd: existing.totalAmountVnd,
+        steps: [...steps, ...continuation.steps],
+      });
+    }
+    if (existing.status === 'needs_revision') {
+      steps[3] = {
+        ...steps[3],
+        title: 'Dừng để xử lý ngân sách',
+        detail: getBudgetGateReason(store, existing.id),
+        status: 'blocked',
+      };
+    }
     return NextResponse.json({
       request,
       finalStatus: existing.status,
@@ -172,7 +216,7 @@ async function startWorkflow(request: string, requestId: string) {
     agentRuns: orch.runs,
   });
 
-  const steps = createApprovalSteps(created.po.poNumber, created.po.totalAmountVnd);
+  const steps = createInitialSteps(created.po.poNumber, created.po.totalAmountVnd);
   const forecastRun = orch.runs.find((run) => run.agentName === 'forecast');
   const sourcingRun = orch.runs.find((run) => run.agentName === 'sourcing');
   const poRun = [...orch.runs].reverse().find((run) => run.agentName === 'po_negotiation');
@@ -181,20 +225,47 @@ async function startWorkflow(request: string, requestId: string) {
   if (sourcingRun) steps[1].detail = sourcingRun.reasoning;
   if (poRun) steps[2].detail = poRun.reasoning;
   if (auditorRun) steps[3].detail = auditorRun.reasoning;
-  if (created.po.status !== 'pending_approval') {
+
+  let finalStatus = created.po.status;
+  if (
+    created.po.status === 'pending_approval' &&
+    orch.finalPOStatus === 'pending_approval'
+  ) {
+    approveOrderAsAIDirector(
+      store,
+      created.po.id,
+      'Auditor đã xác nhận ngân sách khả dụng và trạng thái đơn hợp lệ.'
+    );
+    const continuation = await continueAfterAIDecision(created.po.id);
+    steps.push(...continuation.steps);
+    finalStatus = continuation.finalStatus;
+  } else {
+    const reason =
+      created.po.status === 'needs_revision'
+        ? getBudgetGateReason(store, created.po.id)
+        : auditorRun?.reasoning ??
+          `Đề xuất chưa qua kiểm tra tự động (${orch.finalPOStatus}).`;
+    if (created.po.status === 'pending_approval') {
+      store.rejectOrRequestRevision(
+        getAIDirector(store),
+        created.po.id,
+        'needs_revision',
+        `AI Giám đốc trả lại đề xuất vì chưa đủ điều kiện tự duyệt: ${reason}`
+      );
+      finalStatus = 'needs_revision';
+    }
     steps[3] = {
       ...steps[3],
       title: 'Dừng để xử lý ngân sách',
-      detail: `Không thể trình duyệt với trạng thái ${created.po.status}. Cần điều chỉnh đề xuất trước.`,
+      detail: reason,
       status: 'blocked',
     };
-    steps.pop();
   }
 
   return NextResponse.json({
     request,
     scenario: intent.scenario,
-    finalStatus: created.po.status,
+    finalStatus,
     poId: created.po.id,
     poNumber: created.po.poNumber,
     totalAmountVnd: created.po.totalAmountVnd,
@@ -232,10 +303,10 @@ async function continueWorkflow(poId: string) {
     steps.push({
       stepNumber: 5,
       actorId: 'director',
-      actorLabel: 'Bạn (Giám đốc)',
+      actorLabel: 'Lan Anh (AI Giám đốc)',
       targetZoneId: 'forecast',
       title: `Gửi đơn ${po.poNumber} cho nhà cung cấp`,
-      detail: 'Đã phê duyệt; Agent mua hàng chuyển đơn sang nhà cung cấp.',
+      detail: 'AI Giám đốc đã tự duyệt theo chính sách ngân sách; Agent mua hàng gửi đơn.',
       status: 'completed',
     });
   }
@@ -361,7 +432,6 @@ async function continueWorkflow(poId: string) {
 export async function POST(req: NextRequest) {
   try {
     await requireUserWithPermission('run_agents');
-    await requireUserWithPermission('approve_reject_po');
     const body = await req.json().catch(() => ({}));
     const parsed = WorkflowActionSchema.safeParse(body);
     if (!parsed.success) {
@@ -371,13 +441,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const action = parsed.data;
-    if (action.action === 'start') {
-      return await withServerErpStore(() =>
-        startWorkflow(action.request, action.requestId)
-      );
-    }
-    return await withServerErpStore(() => continueWorkflow(action.poId));
+    return await withServerErpStore(() =>
+      startWorkflow(parsed.data.request, parsed.data.requestId)
+    );
   } catch (err) {
     return handleApiError(err);
   }

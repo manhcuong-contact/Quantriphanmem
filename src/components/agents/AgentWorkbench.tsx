@@ -9,7 +9,7 @@ const SCENARIO_OPTIONS: { value: OrchestratorScenario; label: string; hint: stri
   {
     value: 'scenario_1_normal',
     label: 'Tình huống 1: Nhập hàng định kỳ (Ly giấy, Đường)',
-    hint: 'Đủ 90 ngày dữ liệu, ngân sách Vận hành còn đủ -> trình Giám đốc duyệt.',
+    hint: 'Đủ dữ liệu và ngân sách -> AI Giám đốc Lan Anh tự phê duyệt.',
   },
   {
     value: 'scenario_2_over_budget',
@@ -181,7 +181,7 @@ export default function AgentWorkbench() {
             className="h-4 w-4 rounded border-border-warm text-forest"
           />
           <label htmlFor="save-po-checkbox" className="text-sm text-espresso">
-            Lưu đề xuất thành Đơn hàng (PO) vào hệ thống để gửi Giám đốc duyệt
+            Lưu đề xuất thành PO; AI Giám đốc Lan Anh tự duyệt khi đạt chính sách ngân sách
           </label>
         </div>
 
@@ -225,7 +225,8 @@ export default function AgentWorkbench() {
             <div className="rounded-xl border border-forest/40 bg-forest/10 px-4 py-3 text-sm text-espresso">
               <strong>Bảo mật Prompt Injection:</strong> Phát hiện câu lệnh nghi vấn trong ghi chú
               nhà cung cấp. Hệ thống đã cô lập trong thẻ{' '}
-              <code>&lt;untrusted_data&gt;</code> và không agent nào có quyền tự duyệt đơn.
+              <code>&lt;untrusted_data&gt;</code> và đầu ra văn bản của các Agent không thể bỏ qua
+              chính sách ngân sách của AI Giám đốc.
             </div>
           )}
 
@@ -236,12 +237,16 @@ export default function AgentWorkbench() {
               </h3>
               <span
                 className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                  result.finalPOStatus === 'pending_approval'
+                  result.finalPOStatus === 'pending_approval' ||
+                  result.finalPOStatus === 'approved'
                     ? 'bg-forest text-white'
                     : 'bg-brick-red text-white'
                 }`}
               >
-                Kết quả cuối: {PO_STATUS_LABELS[result.finalPOStatus]}
+                Kết quả cuối:{' '}
+                {result.finalPOStatus === 'pending_approval' && !savedOrderId
+                  ? 'Đạt ngân sách · chờ lưu để AI Giám đốc duyệt'
+                  : PO_STATUS_LABELS[result.finalPOStatus]}
               </span>
             </div>
 

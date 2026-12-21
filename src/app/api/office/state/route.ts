@@ -45,7 +45,14 @@ export async function GET() {
     }
 
     const pendingApprovalOrders = orders.filter((o) => o.po.status === 'pending_approval');
-    const recentlyApprovedOrders = orders.filter((o) => o.po.status === 'approved');
+    const directorId = snap.users.find((candidate) => candidate.role === 'director')?.id;
+    const recentlyApprovedOrders = orders.filter(
+      (o) =>
+        o.po.approvedBy === directorId &&
+        ['approved', 'sent', 'partially_received', 'received', 'reconciled', 'paid'].includes(
+          o.po.status
+        )
+    );
 
     const mapStation = (
       id: OfficeStationId,
@@ -66,17 +73,17 @@ export async function GET() {
           status: hasPending ? 'waiting_approval' : latestApproved ? 'completed' : 'waiting',
           activeSkill: hasPending ? 'director-briefing' : null,
           inputSummary: hasPending
-            ? `${pendingApprovalOrders.length} đơn đang chờ Giám đốc duyệt`
+            ? `${pendingApprovalOrders.length} đơn đang chờ AI Giám đốc duyệt`
             : 'Chưa có đơn chờ duyệt mới',
           outputSummary: latestPending
             ? `${latestPending.poNumber}: ${latestPending.totalAmountVnd.toLocaleString('vi-VN')} đ`
             : latestApproved
-              ? `Đã đóng dấu duyệt ${latestApproved.poNumber}`
+              ? `AI Giám đốc đã duyệt ${latestApproved.poNumber}`
               : 'Sẵn sàng phê duyệt',
           reasoning: hasPending
-            ? `Đơn ${latestPending?.poNumber} đang chờ xem xét ngân sách và phê duyệt cuối cùng.`
+            ? `Đơn ${latestPending?.poNumber} đang chờ AI Giám đốc xem xét chính sách ngân sách.`
             : latestApproved
-              ? `Đã duyệt đơn ${latestApproved.poNumber} và giữ ngân sách.`
+              ? `AI Giám đốc đã duyệt đơn ${latestApproved.poNumber} và giữ ngân sách.`
               : defaultReasoning,
           confidence: 1,
           durationMs: 0,
@@ -151,9 +158,9 @@ export async function GET() {
       mapStation(
         'director',
         'Lan Anh',
-        'Giám đốc',
-        'Phòng Giám đốc (cửa sổ quầy pha chế)',
-        'Kiểm tra tổng thể và đóng dấu phê duyệt đơn hàng.'
+        'AI Giám đốc',
+        'Phòng Giám đốc AI (cửa sổ quầy pha chế)',
+        'Tự động phê duyệt PO đạt ngân sách và quy tắc kiểm soát.'
       ),
     ];
 
