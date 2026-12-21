@@ -10,7 +10,7 @@
 - [x] **Giai đoạn 3:** 7 Skill trong `/skills`, bộ nạp skill, 6 prompt `/agents`, Gemini server client & orchestrator (`npm test`: 11/11)
 - [x] **Giai đoạn 4:** Đăng nhập, Phân quyền RBAC, Cookie session, Next.js 16 Proxy, Phê duyệt đơn hàng, Quản lý ngân sách, Nhật ký kiểm toán (`npm test`: 4/4)
 - [x] **Giai đoạn 5:** Nhận hàng, Hóa đơn, Đối chiếu 3 bên, Thanh toán giả lập, FEFO & Hao hụt (`npm test`: 4/4)
-- [x] **Giai đoạn 6:** Giao diện Văn phòng 3D phong cách Cutaway Isometric Diorama, nhân vật Pixel-art, HUD 4 góc, `?zone=...`, fallback 2D, kiểm tra Playwright 3 kích cỡ & đo dung lượng (`/` `697.1 KB`, `/office` `1.85 MB`)
+- [x] **Giai đoạn 6:** Giao diện Văn phòng 3D phong cách Cutaway Isometric Diorama, khu phố low-poly với nhà và đường, nhân sự 3D đi bộ trong văn phòng/vòng quanh tòa nhà, nhân vật Pixel-art, HUD 4 góc, `?zone=...`, fallback 2D và giảm chuyển động.
 - [x] **Giai đoạn 7:** Trợ lý Giám đốc & Dashboard 10 KPI:
   - [`src/lib/procurement/kpi.ts`](src/lib/procurement/kpi.ts): tính đủ 10 KPI quản trị chuỗi cung ứng
   - [`src/app/dashboard/page.tsx`](src/app/dashboard/page.tsx) & [`/api/kpi`](src/app/api/kpi/route.ts): Màn hình Tổng quan KPI, 2 biểu đồ SVG gọn nhẹ (ngân sách & xu hướng tiêu thụ 14 ngày), bảng giá vốn mỗi ly

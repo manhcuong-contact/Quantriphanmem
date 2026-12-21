@@ -156,6 +156,18 @@ const STEAM_SEEDS = Array.from({ length: 6 }, (_, i) => ({
   dx: ((i % 3) - 1) * 0.04,
   phase: i * 0.65,
 }));
+const INDOOR_WALKING_PATH: [number, number, number][] = [
+  [-7.65, 0, 4.75],
+  [7.65, 0, 4.75],
+  [7.65, 0, 0.48],
+  [-7.65, 0, 0.48],
+];
+const NEIGHBORHOOD_WALKING_PATH: [number, number, number][] = [
+  [-9.45, 0, 6.8],
+  [9.45, 0, 6.8],
+  [9.45, 0, -6.8],
+  [-9.45, 0, -6.8],
+];
 
 function VoxelTree({ position, blossom = false }: { position: [number, number, number]; blossom?: boolean }) {
   const leafColor = blossom ? '#D98F82' : '#4E7D54';
@@ -175,6 +187,278 @@ function VoxelTree({ position, blossom = false }: { position: [number, number, n
         <meshStandardMaterial color={leafDark} />
       </mesh>
     </group>
+  );
+}
+
+function NeighborhoodHouse({
+  position,
+  wallColor,
+  roofColor,
+  rotation = 0,
+}: {
+  position: [number, number, number];
+  wallColor: string;
+  roofColor: string;
+  rotation?: number;
+}) {
+  return (
+    <group position={position} rotation={[0, rotation, 0]}>
+      <mesh position={[0, 1.05, 0]}>
+        <boxGeometry args={[2.6, 2.1, 2.3]} />
+        <meshStandardMaterial color={wallColor} />
+      </mesh>
+      <mesh position={[0, 2.45, 0]} rotation={[0, Math.PI / 4, 0]}>
+        <coneGeometry args={[2.05, 1.15, 4]} />
+        <meshStandardMaterial color={roofColor} flatShading />
+      </mesh>
+      <mesh position={[0, 0.58, 1.17]}>
+        <boxGeometry args={[0.52, 1.16, 0.08]} />
+        <meshStandardMaterial color="#6A452C" />
+      </mesh>
+      {[-0.76, 0.76].map((x) => (
+        <group key={x} position={[x, 1.35, 1.18]}>
+          <mesh>
+            <boxGeometry args={[0.62, 0.58, 0.08]} />
+            <meshStandardMaterial color="#BCE3DC" />
+          </mesh>
+          <mesh position={[0, 0, 0.05]}>
+            <boxGeometry args={[0.08, 0.62, 0.04]} />
+            <meshStandardMaterial color="#FCF8F2" />
+          </mesh>
+          <mesh position={[0, 0, 0.05]}>
+            <boxGeometry args={[0.66, 0.07, 0.04]} />
+            <meshStandardMaterial color="#FCF8F2" />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 0.08, 1.45]}>
+        <boxGeometry args={[1.15, 0.16, 0.72]} />
+        <meshStandardMaterial color="#D8B388" />
+      </mesh>
+    </group>
+  );
+}
+
+function WalkingStaff({
+  path,
+  shirtColor,
+  trousersColor,
+  phase,
+  speed,
+  reducedMotion,
+}: {
+  path: [number, number, number][];
+  shirtColor: string;
+  trousersColor: string;
+  phase: number;
+  speed: number;
+  reducedMotion: boolean;
+}) {
+  const rootRef = useRef<THREE.Group>(null);
+  const limbRefs = useRef<(THREE.Group | null)[]>([]);
+  const route = useMemo(() => {
+    const points = path.map((point) => new THREE.Vector3(...point));
+    const lengths = points.map((point, index) =>
+      point.distanceTo(points[(index + 1) % points.length])
+    );
+    return { points, lengths, totalLength: lengths.reduce((sum, length) => sum + length, 0) };
+  }, [path]);
+
+  useFrame((state) => {
+    if (!rootRef.current || route.totalLength === 0) return;
+    const distance = reducedMotion
+      ? (phase % 1) * route.totalLength
+      : (state.clock.elapsedTime * speed + phase * route.totalLength) % route.totalLength;
+    let remaining = distance;
+    let segmentIndex = 0;
+    while (
+      segmentIndex < route.lengths.length - 1 &&
+      remaining > route.lengths[segmentIndex]
+    ) {
+      remaining -= route.lengths[segmentIndex];
+      segmentIndex += 1;
+    }
+
+    const segmentLength = route.lengths[segmentIndex];
+    const progress = segmentLength > 0 ? remaining / segmentLength : 0;
+    const start = route.points[segmentIndex];
+    const end = route.points[(segmentIndex + 1) % route.points.length];
+    rootRef.current.position.lerpVectors(start, end, progress);
+    rootRef.current.rotation.y = Math.atan2(end.x - start.x, end.z - start.z);
+
+    const stride = reducedMotion ? 0 : Math.sin(state.clock.elapsedTime * speed * 7 + phase * 9) * 0.62;
+    if (limbRefs.current[0]) limbRefs.current[0].rotation.x = stride;
+    if (limbRefs.current[1]) limbRefs.current[1].rotation.x = -stride;
+    if (limbRefs.current[2]) limbRefs.current[2].rotation.x = -stride;
+    if (limbRefs.current[3]) limbRefs.current[3].rotation.x = stride;
+  });
+
+  return (
+    <group ref={rootRef}>
+      <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.22, 12]} />
+        <meshBasicMaterial color="#3B2A20" transparent opacity={0.16} />
+      </mesh>
+      <mesh position={[0, 1.02, 0]}>
+        <boxGeometry args={[0.42, 0.62, 0.28]} />
+        <meshStandardMaterial color={shirtColor} flatShading />
+      </mesh>
+      <mesh position={[0, 1.48, 0]}>
+        <sphereGeometry args={[0.25, 8, 6]} />
+        <meshStandardMaterial color="#EFC4A1" flatShading />
+      </mesh>
+      <mesh position={[0, 1.62, -0.015]}>
+        <sphereGeometry args={[0.255, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshStandardMaterial color="#3B2318" flatShading />
+      </mesh>
+      {[0, 1].map((index) => (
+        <group
+          key={`arm-${index}`}
+          ref={(element) => {
+            limbRefs.current[index] = element;
+          }}
+          position={[index === 0 ? -0.27 : 0.27, 1.25, 0]}
+        >
+          <mesh position={[0, -0.2, 0]}>
+            <capsuleGeometry args={[0.09, 0.28, 3, 5]} />
+            <meshStandardMaterial color={shirtColor} flatShading />
+          </mesh>
+        </group>
+      ))}
+      {[0, 1].map((index) => (
+        <group
+          key={`leg-${index}`}
+          ref={(element) => {
+            limbRefs.current[index + 2] = element;
+          }}
+          position={[index === 0 ? -0.12 : 0.12, 0.72, 0]}
+        >
+          <mesh position={[0, -0.31, 0]}>
+            <capsuleGeometry args={[0.095, 0.42, 3, 5]} />
+            <meshStandardMaterial color={trousersColor} flatShading />
+          </mesh>
+          <mesh position={[0, -0.61, 0.07]}>
+            <boxGeometry args={[0.2, 0.12, 0.34]} />
+            <meshStandardMaterial color="#30231C" />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function NeighborhoodScene({ reducedMotion }: { reducedMotion: boolean }) {
+  return (
+    <>
+      <group>
+        {[-8.3, 8.3].map((z) => (
+          <mesh key={`road-z-${z}`} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.025, z]}>
+            <planeGeometry args={[23, 2.05]} />
+            <meshStandardMaterial color="#59615F" />
+          </mesh>
+        ))}
+        {[-10.45, 10.45].map((x) => (
+          <mesh key={`road-x-${x}`} rotation={[-Math.PI / 2, 0, 0]} position={[x, -0.025, 0]}>
+            <planeGeometry args={[2.05, 16.6]} />
+            <meshStandardMaterial color="#59615F" />
+          </mesh>
+        ))}
+        {[-8.3, 8.3].flatMap((z) =>
+          [-8, -4, 0, 4, 8].map((x) => (
+            <mesh
+              key={`mark-z-${z}-${x}`}
+              rotation={[-Math.PI / 2, 0, 0]}
+              position={[x, -0.012, z]}
+            >
+              <planeGeometry args={[1.4, 0.055]} />
+              <meshBasicMaterial color="#F5EBDD" />
+            </mesh>
+          ))
+        )}
+        {[-10.45, 10.45].flatMap((x) =>
+          [-6, -2, 2, 6].map((z) => (
+            <mesh
+              key={`mark-x-${x}-${z}`}
+              rotation={[-Math.PI / 2, 0, 0]}
+              position={[x, -0.012, z]}
+            >
+              <planeGeometry args={[0.055, 1.2]} />
+              <meshBasicMaterial color="#F5EBDD" />
+            </mesh>
+          ))
+        )}
+      </group>
+
+      <NeighborhoodHouse position={[-13.2, 0, -10.6]} wallColor="#E4C9A7" roofColor="#9B5545" />
+      <NeighborhoodHouse
+        position={[13.2, 0, -10.6]}
+        wallColor="#D6E0D0"
+        roofColor="#465F56"
+        rotation={Math.PI / 2}
+      />
+      <NeighborhoodHouse
+        position={[-13.2, 0, 0]}
+        wallColor="#E5D9C7"
+        roofColor="#B9783F"
+        rotation={-Math.PI / 2}
+      />
+      <NeighborhoodHouse
+        position={[13.2, 0, 0]}
+        wallColor="#D6C1AE"
+        roofColor="#6E5140"
+        rotation={Math.PI}
+      />
+
+      <WalkingStaff
+        path={INDOOR_WALKING_PATH}
+        shirtColor="#4D7B68"
+        trousersColor="#334640"
+        phase={0.08}
+        speed={0.72}
+        reducedMotion={reducedMotion}
+      />
+      <WalkingStaff
+        path={INDOOR_WALKING_PATH}
+        shirtColor="#C27A4A"
+        trousersColor="#4E3A31"
+        phase={0.42}
+        speed={0.68}
+        reducedMotion={reducedMotion}
+      />
+      <WalkingStaff
+        path={INDOOR_WALKING_PATH}
+        shirtColor="#5E7184"
+        trousersColor="#34404D"
+        phase={0.74}
+        speed={0.76}
+        reducedMotion={reducedMotion}
+      />
+
+      <WalkingStaff
+        path={NEIGHBORHOOD_WALKING_PATH}
+        shirtColor="#B9783F"
+        trousersColor="#514137"
+        phase={0.02}
+        speed={0.82}
+        reducedMotion={reducedMotion}
+      />
+      <WalkingStaff
+        path={NEIGHBORHOOD_WALKING_PATH}
+        shirtColor="#527A70"
+        trousersColor="#3B4544"
+        phase={0.12}
+        speed={0.74}
+        reducedMotion={reducedMotion}
+      />
+      <WalkingStaff
+        path={NEIGHBORHOOD_WALKING_PATH}
+        shirtColor="#8C6475"
+        trousersColor="#49414B"
+        phase={0.22}
+        speed={0.78}
+        reducedMotion={reducedMotion}
+      />
+    </>
   );
 }
 
@@ -621,6 +905,7 @@ function DioramaArchitecture({
         <planeGeometry args={[24, 17]} />
         <meshStandardMaterial color="#D8CFC4" />
       </mesh>
+      <NeighborhoodScene reducedMotion={reducedMotion} />
 
       {/* Cây voxel xung quanh sân vườn */}
       <VoxelTree position={[-10.5, 0, -6.8]} />
@@ -852,7 +1137,7 @@ function CameraController({
 }) {
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const { camera } = useThree();
-  const targetPos = useRef(new THREE.Vector3(0, isMobile ? 18 : 13.5, isMobile ? 25 : 17.5));
+  const targetPos = useRef(new THREE.Vector3(0, isMobile ? 25 : 15, isMobile ? 32 : 20));
   const targetLook = useRef(new THREE.Vector3(0, 0.4, 0));
   const isAnimating = useRef(false);
 
@@ -873,7 +1158,7 @@ function CameraController({
       targetPos.current.set(0, 5.5, isMobile ? 24 : 18.5);
     } else {
       targetLook.current.set(0, 0.4, 0);
-      targetPos.current.set(0, isMobile ? 18 : 13.5, isMobile ? 25 : 17.5);
+      targetPos.current.set(0, isMobile ? 25 : 15, isMobile ? 32 : 20);
     }
     isAnimating.current = true;
   }, [selectedZone, cameraPreset, resetSignal, isMobile]);
@@ -895,7 +1180,7 @@ function CameraController({
       dampingFactor={0.08}
       enablePan={!isMobile}
       minDistance={6}
-      maxDistance={32}
+      maxDistance={48}
       maxPolarAngle={Math.PI / 2.15}
       onStart={() => {
         isAnimating.current = false;
@@ -968,7 +1253,7 @@ export default function OfficeScene3D({
   return (
     <Canvas
       dpr={dpr}
-      camera={{ position: isMobile ? [0, 18, 25] : [0, 13.5, 17.5], fov: isMobile ? 48 : 42 }}
+      camera={{ position: isMobile ? [0, 25, 32] : [0, 15, 20], fov: isMobile ? 58 : 48 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
       <color attach="background" args={[lightPalette.bg]} />
