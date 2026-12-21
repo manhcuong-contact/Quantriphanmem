@@ -86,7 +86,7 @@ export default function LoginSelector({
             disabled={loading}
             className="mt-5 w-full rounded-xl bg-espresso px-4 py-3 text-sm font-semibold text-cream-light transition hover:bg-espresso-soft disabled:opacity-50 sm:w-auto"
           >
-            {loading ? 'Đang mở văn phòng...' : 'Vào văn phòng MC Coffe'}
+            {loading ? 'Đang mở văn phòng...' : 'Vào MC Operations'}
           </button>
         ) : (
           <form onSubmit={submitCredentials} className="mt-5 grid max-w-md gap-4">

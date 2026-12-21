@@ -13,8 +13,8 @@ export default function CreditsPage() {
             Nguồn tài nguyên & Ghi nhận (Credits)
           </h1>
           <p className="mt-1 text-sm text-espresso-soft">
-            Toàn bộ tài nguyên giao diện, font chữ và mô hình 3D sử dụng trong MC Coffe
-            đều miễn phí (0 đồng) và không dùng hình ảnh/nhãn hiệu thương mại có thật.
+            Toàn bộ tài nguyên giao diện, font chữ và mô hình 3D sử dụng trong MC Operations
+            đều miễn phí (0 đồng). MC Coffe là doanh nghiệp mẫu của sản phẩm.
           </p>
         </div>
 
@@ -44,7 +44,7 @@ export default function CreditsPage() {
                 hỗ trợ đầy đủ dấu tiếng Việt và chữ số đều bề rộng.
               </li>
               <li>
-                • <strong>Thương hiệu giả định:</strong> MC Coffe (#3B2A20, #F5EBDD,
+                • <strong>Doanh nghiệp mẫu:</strong> MC Coffe (#3B2A20, #F5EBDD,
                 #B9783F, #2F5D50, #B44332).
               </li>
             </ul>

@@ -9,9 +9,9 @@ const beVietnamPro = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
-  title: 'MC Coffe — Văn phòng Thu mua & Chuỗi cung ứng AI',
+  title: 'MC Operations — Nền tảng điều phối chuỗi cung ứng',
   description:
-    'Văn phòng MC Coffe: hệ thống thu mua tự động hóa tích hợp Kho, AI Agent mua hàng và Kế toán.',
+    'Nền tảng điều phối thu mua, tồn kho, tài chính và phê duyệt cho doanh nghiệp mẫu MC Coffe.',
 };
 
 export default function RootLayout({

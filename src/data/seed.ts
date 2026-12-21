@@ -141,7 +141,7 @@ export function buildSeedDataset(referenceDateObj: Date = new Date()): SeedDatas
     {
       id: uid('3000', 1),
       code: 'SM-Q1',
-      name: 'Sương Mai Nguyễn Huệ',
+      name: 'MC Coffe Nguyễn Huệ',
       district: 'Quận 1',
       address: '42 Nguyễn Huệ, P. Bến Nghé, Quận 1, TP.HCM',
       dailyTrafficTier: 'high',
@@ -150,7 +150,7 @@ export function buildSeedDataset(referenceDateObj: Date = new Date()): SeedDatas
     {
       id: uid('3000', 2),
       code: 'SM-Q3',
-      name: 'Sương Mai Võ Văn Tần',
+      name: 'MC Coffe Võ Văn Tần',
       district: 'Quận 3',
       address: '118 Võ Văn Tần, P. Võ Thị Sáu, Quận 3, TP.HCM',
       dailyTrafficTier: 'high',
@@ -159,7 +159,7 @@ export function buildSeedDataset(referenceDateObj: Date = new Date()): SeedDatas
     {
       id: uid('3000', 3),
       code: 'SM-PN',
-      name: 'Sương Mai Phan Xích Long',
+      name: 'MC Coffe Phan Xích Long',
       district: 'Phú Nhuận',
       address: '215 Phan Xích Long, P. 2, Q. Phú Nhuận, TP.HCM',
       dailyTrafficTier: 'standard',
@@ -168,7 +168,7 @@ export function buildSeedDataset(referenceDateObj: Date = new Date()): SeedDatas
     {
       id: uid('3000', 4),
       code: 'SM-BT',
-      name: 'Sương Mai Thảo Điền',
+      name: 'MC Coffe Thảo Điền',
       district: 'TP. Thủ Đức (Q.2 cũ)',
       address: '68 Xuân Thủy, P. Thảo Điền, TP. Thủ Đức, TP.HCM',
       dailyTrafficTier: 'high',
@@ -177,7 +177,7 @@ export function buildSeedDataset(referenceDateObj: Date = new Date()): SeedDatas
     {
       id: uid('3000', 5),
       code: 'SM-Q7',
-      name: 'Sương Mai Phú Mỹ Hưng',
+      name: 'MC Coffe Phú Mỹ Hưng',
       district: 'Quận 7',
       address: '104 Tôn Dật Tiên, P. Tân Phú, Quận 7, TP.HCM',
       dailyTrafficTier: 'standard',
@@ -186,7 +186,7 @@ export function buildSeedDataset(referenceDateObj: Date = new Date()): SeedDatas
     {
       id: uid('3000', 6),
       code: 'SM-TD',
-      name: 'Sương Mai Võ Văn Ngân',
+      name: 'MC Coffe Võ Văn Ngân',
       district: 'TP. Thủ Đức',
       address: '192 Võ Văn Ngân, P. Bình Thọ, TP. Thủ Đức, TP.HCM',
       dailyTrafficTier: 'standard',
@@ -535,7 +535,7 @@ export function buildSeedDataset(referenceDateObj: Date = new Date()): SeedDatas
     {
       id: P.CUP_PAPER,
       sku: 'PK-CUP-15',
-      name: 'Ly giấy 12oz Sương Mai',
+      name: 'Ly giấy 12oz MC Coffe',
       category: 'Bao bì',
       unit: 'cái',
       packUnit: 'thùng 500 ly',
@@ -734,9 +734,9 @@ export function buildSeedDataset(referenceDateObj: Date = new Date()): SeedDatas
     addRecipe('DRK-CFSD', 'Cà phê Sữa Đá Sài Gòn', 'Cà phê phin', P.MILK_COND, 35, 'g', 45000),
     addRecipe('DRK-CFSD', 'Cà phê Sữa Đá Sài Gòn', 'Cà phê phin', P.CUP_PLASTIC, 1, 'cái', 45000),
     // Bạc xỉu (49.000đ)
-    addRecipe('DRK-BX', 'Bạc Xỉu Sương Mai', 'Cà phê sữa', P.ROBUSTA, 15, 'g', 49000),
-    addRecipe('DRK-BX', 'Bạc Xỉu Sương Mai', 'Cà phê sữa', P.MILK_FRESH, 120, 'ml', 49000),
-    addRecipe('DRK-BX', 'Bạc Xỉu Sương Mai', 'Cà phê sữa', P.MILK_COND, 25, 'g', 49000),
+    addRecipe('DRK-BX', 'Bạc Xỉu MC Coffe', 'Cà phê sữa', P.ROBUSTA, 15, 'g', 49000),
+    addRecipe('DRK-BX', 'Bạc Xỉu MC Coffe', 'Cà phê sữa', P.MILK_FRESH, 120, 'ml', 49000),
+    addRecipe('DRK-BX', 'Bạc Xỉu MC Coffe', 'Cà phê sữa', P.MILK_COND, 25, 'g', 49000),
     // Latte nóng/đá (59.000đ)
     addRecipe('DRK-LAT', 'Latte Arabica Cầu Đất', 'Espresso', P.ARABICA, 18, 'g', 59000),
     addRecipe('DRK-LAT', 'Latte Arabica Cầu Đất', 'Espresso', P.MILK_FRESH, 180, 'ml', 59000),
@@ -790,7 +790,7 @@ export function buildSeedDataset(referenceDateObj: Date = new Date()): SeedDatas
     const isRainy = !weekend && rng() < 0.22;
     // Đợt khuyến mãi Noel (từ -18 đến -12 ngày trước hôm nay) -> Tình huống 5
     const isPromo = dayOffset >= -18 && dayOffset <= -12;
-    const promoName = isPromo ? 'Khuyến mãi Giáng Sinh Sương Mai' : null;
+    const promoName = isPromo ? 'Khuyến mãi Giáng Sinh MC Coffe' : null;
 
     for (const product of products) {
       // Tình huống 4: Syrup Tết chỉ bán 8 ngày gần đây (< 14 ngày)
@@ -856,7 +856,7 @@ export function buildSeedDataset(referenceDateObj: Date = new Date()): SeedDatas
   const inventory: InventoryItem[] = products.map((p, idx) => ({
     id: uid('9000', idx + 1),
     productId: p.id,
-    warehouseName: 'Kho Trung Tâm Sương Mai (TP.HCM)',
+    warehouseName: 'Kho Trung Tâm MC Coffe (TP.HCM)',
     qtyOnHand: initialStockQty[p.id].onHand,
     qtyReserved: 0,
     qtyOnOrder: initialStockQty[p.id].onOrder,

@@ -9,7 +9,7 @@ export default function LoginPage() {
       <header className="border-b border-border-warm bg-espresso text-cream-light">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
           <Link href="/" className="font-display text-xl font-bold">
-            MC Coffe
+            MC Operations
           </Link>
           <Link href="/" className="text-sm opacity-85 hover:opacity-100">
             Về trang giới thiệu
@@ -20,10 +20,10 @@ export default function LoginPage() {
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-10">
         <div className="rounded-2xl border border-border-warm bg-cream-light p-6 shadow-sm">
           <h1 className="font-display text-2xl font-bold text-espresso">
-            Vào văn phòng điều hành MC Coffe
+            Đăng nhập MC Operations
           </h1>
           <p className="mt-1 text-sm text-espresso-soft">
-            Gửi yêu cầu cho các AI Agent, theo dõi quá trình làm việc và duyệt các bước quan trọng.
+            Nền tảng điều phối chuỗi cung ứng cho doanh nghiệp mẫu MC Coffe.
           </p>
         </div>
 

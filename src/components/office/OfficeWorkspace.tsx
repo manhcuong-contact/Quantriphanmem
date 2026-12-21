@@ -129,7 +129,7 @@ export default function OfficeWorkspace({
     to: OfficeStationId;
   } | null>(null);
   const [activityLog, setActivityLog] = useState<string>(
-    'Văn phòng MC Coffe sẵn sàng. Nhập yêu cầu thu mua để các Agent bắt đầu phối hợp.'
+    'MC Operations sẵn sàng điều phối hoạt động cho MC Coffe.'
   );
   const timersRef = useRef<number[]>([]);
 
@@ -428,13 +428,13 @@ export default function OfficeWorkspace({
       <header className="flex flex-wrap items-end justify-between gap-3 px-1">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-forest">
-            MC Coffe · Trung tâm điều phối
+            MC OPERATIONS · MC COFFE
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-espresso">
-            Văn phòng vận hành
+            Trung tâm điều phối
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-espresso-soft">
-            Gửi yêu cầu thu mua, theo dõi các Agent và duyệt bước quan trọng ngay tại văn phòng.
+            Điều phối thu mua, tồn kho, tài chính và phê duyệt trên một nền tảng thống nhất.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -535,7 +535,7 @@ export default function OfficeWorkspace({
       <div className="relative overflow-hidden rounded-3xl border border-border-warm bg-[#E4ECE4] shadow-md">
         {viewMode === '3d' && sceneProgress < 100 && (
           <div className="border-b border-border-warm bg-cream-light px-4 py-2 text-xs text-espresso-soft">
-            Đang tải trụ sở 3D MC Coffe ({sceneProgress}%)...
+            Đang tải mặt bằng văn phòng MC Coffe ({sceneProgress}%)...
           </div>
         )}
 
@@ -836,7 +836,7 @@ export default function OfficeWorkspace({
       {autopilotSteps.length > 0 && (
         <section className="rounded-2xl border border-border-warm bg-cream-light p-5 shadow-sm">
           <h2 className="font-display text-lg font-bold text-espresso">
-            Diễn biến quy trình MC Coffe ({autopilotSteps.length} bước)
+            Diễn biến quy trình MC Operations ({autopilotSteps.length} bước)
           </h2>
           <div className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
             {autopilotSteps.map((step, idx) => {
@@ -885,7 +885,7 @@ export default function OfficeWorkspace({
       )}
 
       <footer className="flex flex-wrap items-center justify-between gap-2 text-xs text-espresso-soft">
-        <span>MC Coffe HQ • Hệ thống thu mua tự động hóa AI.</span>
+        <span>MC Operations • Điều phối chuỗi cung ứng cho MC Coffe.</span>
         <Link href="/credits" className="font-semibold text-forest underline underline-offset-4">
           Nguồn tài nguyên 3D & Font chữ (Credits)
         </Link>

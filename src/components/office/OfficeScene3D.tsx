@@ -40,10 +40,10 @@ export const OFFICE_ZONES: ZoneDefinition[] = [
     id: 'forecast',
     slug: 'kv1-warehouse',
     code: 'KV 1',
-    title: 'Kho Trung Tâm & Dự báo',
-    shortLabel: 'KV 1 · KHO & DỰ BÁO',
-    center: [-5.6, 0, -2.8],
-    size: [5.4, 4.8],
+    title: 'Kho & Dự báo nhu cầu',
+    shortLabel: 'KHO · DỰ BÁO',
+    center: [-4.8, 0, -5.6],
+    size: [4.8, 5.6],
     accent: '#2F5D50',
     staffCount: 2,
   },
@@ -51,10 +51,10 @@ export const OFFICE_ZONES: ZoneDefinition[] = [
     id: 'sourcing',
     slug: 'kv2-sourcing',
     code: 'KV 2',
-    title: 'Tìm nguồn cung (Sourcing)',
-    shortLabel: 'KV 2 · SOURCING',
-    center: [0.0, 0, -2.8],
-    size: [5.0, 4.8],
+    title: 'Nguồn cung & Nhà cung cấp',
+    shortLabel: 'NGUỒN CUNG',
+    center: [0.0, 0, -5.6],
+    size: [4.8, 5.6],
     accent: '#B9783F',
     staffCount: 1,
   },
@@ -62,10 +62,10 @@ export const OFFICE_ZONES: ZoneDefinition[] = [
     id: 'po_negotiation',
     slug: 'kv3-procurement',
     code: 'KV 3',
-    title: 'Đặt hàng & Đàm phán PO',
-    shortLabel: 'KV 3 · ĐẶT HÀNG PO',
-    center: [5.4, 0, -2.8],
-    size: [5.0, 4.8],
+    title: 'Thu mua & Đàm phán',
+    shortLabel: 'THU MUA · PO',
+    center: [4.8, 0, -5.6],
+    size: [4.8, 5.6],
     accent: '#8C5835',
     staffCount: 1,
   },
@@ -73,10 +73,10 @@ export const OFFICE_ZONES: ZoneDefinition[] = [
     id: 'auditor',
     slug: 'kv4-finance',
     code: 'KV 4',
-    title: 'Kế toán & Kiểm soát ngân sách',
-    shortLabel: 'KV 4 · KẾ TOÁN & NGÂN SÁCH',
-    center: [-4.0, 0, 2.8],
-    size: [7.6, 4.8],
+    title: 'Tài chính & Tuân thủ',
+    shortLabel: 'TÀI CHÍNH · TUÂN THỦ',
+    center: [-3.1, 0, 5.0],
+    size: [6.2, 4.6],
     accent: '#2E7D6B',
     staffCount: 1,
   },
@@ -84,21 +84,21 @@ export const OFFICE_ZONES: ZoneDefinition[] = [
     id: 'director',
     slug: 'kv5-director',
     code: 'KV 5',
-    title: 'Phòng Giám đốc & Quầy pha chế',
-    shortLabel: 'KV 5 · GIÁM ĐỐC & QUẦY BAR',
-    center: [4.1, 0, 2.8],
-    size: [7.8, 4.8],
+    title: 'Ban điều hành & Phê duyệt',
+    shortLabel: 'BAN ĐIỀU HÀNH',
+    center: [9.0, 0, 5.0],
+    size: [6.0, 4.6],
     accent: '#B9783F',
     staffCount: 2,
   },
 ];
 
 export const CHARACTER_POSITIONS: Record<OfficeStationId, [number, number, number]> = {
-  forecast: [-5.1, 0, -2.5],
-  sourcing: [0.0, 0, -2.6],
-  po_negotiation: [5.4, 0, -2.5],
-  auditor: [-4.0, 0, 2.7],
-  director: [2.2, 0, 2.7],
+  forecast: [-4.8, 0, -4.75],
+  sourcing: [0.0, 0, -4.75],
+  po_negotiation: [4.8, 0, -4.75],
+  auditor: [-3.1, 0, 6.15],
+  director: [9.0, 0, 6.15],
 };
 
 export function buildOfficeRoute(
@@ -109,25 +109,26 @@ export function buildOfficeRoute(
   const end = CHARACTER_POSITIONS[to];
   if (from === to) return [start];
 
-  const topEntries: Partial<Record<OfficeStationId, number>> = {
-    forecast: -2.95,
-    sourcing: -2.95,
-    po_negotiation: 2.65,
+  const topEntries: Record<OfficeStationId, number> = {
+    forecast: -4.8,
+    sourcing: 0,
+    po_negotiation: 4.8,
+    auditor: -3.1,
+    director: 9,
   };
-  const fromEntryX = topEntries[from];
-  const toEntryX = topEntries[to];
+  const corridorZ = -2.05;
   const points: [number, number, number][] = [start];
 
-  if (fromEntryX !== undefined) {
-    points.push([fromEntryX, 0, -2.8], [fromEntryX, 0, -0.36], [fromEntryX, 0, 0]);
+  if (from === 'forecast' || from === 'sourcing' || from === 'po_negotiation') {
+    points.push([topEntries[from], 0, -2.8], [topEntries[from], 0, corridorZ], [0, 0, corridorZ]);
   } else {
-    points.push([0, 0, 2.8], [0, 0, 0.36], [0, 0, 0]);
+    points.push([0, 0, 2.8], [0, 0, 2.05], [0, 0, corridorZ]);
   }
 
-  if (toEntryX !== undefined) {
-    points.push([toEntryX, 0, 0], [toEntryX, 0, -0.36], [toEntryX, 0, -2.8], end);
+  if (to === 'forecast' || to === 'sourcing' || to === 'po_negotiation') {
+    points.push([0, 0, corridorZ], [topEntries[to], 0, corridorZ], [topEntries[to], 0, -2.8], end);
   } else {
-    points.push([0, 0, 0.36], [0, 0, 2.8], [end[0], 0, 2.8], end);
+    points.push([0, 0, corridorZ], [0, 0, 2.05], [topEntries[to], 0, 2.05], [topEntries[to], 0, 2.8], end);
   }
 
   return points.filter(
@@ -157,87 +158,11 @@ const STEAM_SEEDS = Array.from({ length: 6 }, (_, i) => ({
   phase: i * 0.65,
 }));
 const INDOOR_WALKING_PATH: [number, number, number][] = [
-  [-7.65, 0, 4.75],
-  [7.65, 0, 4.75],
-  [7.65, 0, 0.48],
-  [-7.65, 0, 0.48],
+  [-10.7, 0, -2.1],
+  [10.7, 0, -2.1],
+  [10.7, 0, 2.1],
+  [-10.7, 0, 2.1],
 ];
-const NEIGHBORHOOD_WALKING_PATH: [number, number, number][] = [
-  [-9.45, 0, 6.8],
-  [9.45, 0, 6.8],
-  [9.45, 0, -6.8],
-  [-9.45, 0, -6.8],
-];
-
-function VoxelTree({ position, blossom = false }: { position: [number, number, number]; blossom?: boolean }) {
-  const leafColor = blossom ? '#D98F82' : '#4E7D54';
-  const leafDark = blossom ? '#B96E62' : '#3B6341';
-  return (
-    <group position={position}>
-      <mesh position={[0, 0.55, 0]}>
-        <boxGeometry args={[0.32, 1.1, 0.32]} />
-        <meshStandardMaterial color="#6A452C" />
-      </mesh>
-      <mesh position={[0, 1.45, 0]}>
-        <boxGeometry args={[1.15, 0.95, 1.15]} />
-        <meshStandardMaterial color={leafColor} />
-      </mesh>
-      <mesh position={[0.15, 2.0, -0.1]}>
-        <boxGeometry args={[0.78, 0.55, 0.78]} />
-        <meshStandardMaterial color={leafDark} />
-      </mesh>
-    </group>
-  );
-}
-
-function NeighborhoodHouse({
-  position,
-  wallColor,
-  roofColor,
-  rotation = 0,
-}: {
-  position: [number, number, number];
-  wallColor: string;
-  roofColor: string;
-  rotation?: number;
-}) {
-  return (
-    <group position={position} rotation={[0, rotation, 0]}>
-      <mesh position={[0, 1.05, 0]}>
-        <boxGeometry args={[2.6, 2.1, 2.3]} />
-        <meshStandardMaterial color={wallColor} />
-      </mesh>
-      <mesh position={[0, 2.45, 0]} rotation={[0, Math.PI / 4, 0]}>
-        <coneGeometry args={[2.05, 1.15, 4]} />
-        <meshStandardMaterial color={roofColor} flatShading />
-      </mesh>
-      <mesh position={[0, 0.58, 1.17]}>
-        <boxGeometry args={[0.52, 1.16, 0.08]} />
-        <meshStandardMaterial color="#6A452C" />
-      </mesh>
-      {[-0.76, 0.76].map((x) => (
-        <group key={x} position={[x, 1.35, 1.18]}>
-          <mesh>
-            <boxGeometry args={[0.62, 0.58, 0.08]} />
-            <meshStandardMaterial color="#BCE3DC" />
-          </mesh>
-          <mesh position={[0, 0, 0.05]}>
-            <boxGeometry args={[0.08, 0.62, 0.04]} />
-            <meshStandardMaterial color="#FCF8F2" />
-          </mesh>
-          <mesh position={[0, 0, 0.05]}>
-            <boxGeometry args={[0.66, 0.07, 0.04]} />
-            <meshStandardMaterial color="#FCF8F2" />
-          </mesh>
-        </group>
-      ))}
-      <mesh position={[0, 0.08, 1.45]}>
-        <boxGeometry args={[1.15, 0.16, 0.72]} />
-        <meshStandardMaterial color="#D8B388" />
-      </mesh>
-    </group>
-  );
-}
 
 function WalkingStaff({
   path,
@@ -343,140 +268,6 @@ function WalkingStaff({
           </mesh>
         </group>
       ))}
-    </group>
-  );
-}
-
-function NeighborhoodScene({ reducedMotion }: { reducedMotion: boolean }) {
-  return (
-    <>
-      <group>
-        {[-8.3, 8.3].map((z) => (
-          <mesh key={`road-z-${z}`} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.025, z]}>
-            <planeGeometry args={[23, 2.05]} />
-            <meshStandardMaterial color="#59615F" />
-          </mesh>
-        ))}
-        {[-10.45, 10.45].map((x) => (
-          <mesh key={`road-x-${x}`} rotation={[-Math.PI / 2, 0, 0]} position={[x, -0.025, 0]}>
-            <planeGeometry args={[2.05, 16.6]} />
-            <meshStandardMaterial color="#59615F" />
-          </mesh>
-        ))}
-        {[-8.3, 8.3].flatMap((z) =>
-          [-8, -4, 0, 4, 8].map((x) => (
-            <mesh
-              key={`mark-z-${z}-${x}`}
-              rotation={[-Math.PI / 2, 0, 0]}
-              position={[x, -0.012, z]}
-            >
-              <planeGeometry args={[1.4, 0.055]} />
-              <meshBasicMaterial color="#F5EBDD" />
-            </mesh>
-          ))
-        )}
-        {[-10.45, 10.45].flatMap((x) =>
-          [-6, -2, 2, 6].map((z) => (
-            <mesh
-              key={`mark-x-${x}-${z}`}
-              rotation={[-Math.PI / 2, 0, 0]}
-              position={[x, -0.012, z]}
-            >
-              <planeGeometry args={[0.055, 1.2]} />
-              <meshBasicMaterial color="#F5EBDD" />
-            </mesh>
-          ))
-        )}
-      </group>
-
-      <NeighborhoodHouse position={[-13.2, 0, -10.6]} wallColor="#E4C9A7" roofColor="#9B5545" />
-      <NeighborhoodHouse
-        position={[13.2, 0, -10.6]}
-        wallColor="#D6E0D0"
-        roofColor="#465F56"
-        rotation={Math.PI / 2}
-      />
-      <NeighborhoodHouse
-        position={[-13.2, 0, 0]}
-        wallColor="#E5D9C7"
-        roofColor="#B9783F"
-        rotation={-Math.PI / 2}
-      />
-      <NeighborhoodHouse
-        position={[13.2, 0, 0]}
-        wallColor="#D6C1AE"
-        roofColor="#6E5140"
-        rotation={Math.PI}
-      />
-
-      <WalkingStaff
-        path={INDOOR_WALKING_PATH}
-        shirtColor="#4D7B68"
-        trousersColor="#334640"
-        phase={0.08}
-        speed={0.72}
-        reducedMotion={reducedMotion}
-      />
-      <WalkingStaff
-        path={INDOOR_WALKING_PATH}
-        shirtColor="#C27A4A"
-        trousersColor="#4E3A31"
-        phase={0.42}
-        speed={0.68}
-        reducedMotion={reducedMotion}
-      />
-      <WalkingStaff
-        path={INDOOR_WALKING_PATH}
-        shirtColor="#5E7184"
-        trousersColor="#34404D"
-        phase={0.74}
-        speed={0.76}
-        reducedMotion={reducedMotion}
-      />
-
-      <WalkingStaff
-        path={NEIGHBORHOOD_WALKING_PATH}
-        shirtColor="#B9783F"
-        trousersColor="#514137"
-        phase={0.02}
-        speed={0.82}
-        reducedMotion={reducedMotion}
-      />
-      <WalkingStaff
-        path={NEIGHBORHOOD_WALKING_PATH}
-        shirtColor="#527A70"
-        trousersColor="#3B4544"
-        phase={0.12}
-        speed={0.74}
-        reducedMotion={reducedMotion}
-      />
-      <WalkingStaff
-        path={NEIGHBORHOOD_WALKING_PATH}
-        shirtColor="#8C6475"
-        trousersColor="#49414B"
-        phase={0.22}
-        speed={0.78}
-        reducedMotion={reducedMotion}
-      />
-    </>
-  );
-}
-
-function PottedVoxelPlant({ position }: { position: [number, number, number] }) {
-  return (
-    <group position={position}>
-      <mesh position={[0, 0.24, 0]}>
-        <boxGeometry args={[0.48, 0.48, 0.48]} />
-        <meshStandardMaterial color="#FCF8F2" />
-      </mesh>
-      <mesh position={[0, 0.75, 0]}>
-        <boxGeometry args={[0.64, 0.62, 0.64]} />
-        <meshStandardMaterial color="#3F7449" />
-      </mesh>
-      <mesh position={[0.06, 1.12, 0.06]}>
-        <boxGeometry args={[0.42, 0.32, 0.42]} />
-        <meshStandardMaterial color="#528F5D" />
-      </mesh>
     </group>
   );
 }
@@ -859,6 +650,158 @@ function FlyingDocument({
   );
 }
 
+function PartitionWall({
+  position,
+  length,
+  axis = 'x',
+  openings = [],
+}: {
+  position: [number, number, number];
+  length: number;
+  axis?: 'x' | 'z';
+  openings?: number[];
+}) {
+  const doorWidth = 1.15;
+  const sortedOpenings = openings
+    .filter((center) => center - doorWidth / 2 > -length / 2 && center + doorWidth / 2 < length / 2)
+    .sort((a, b) => a - b);
+  const segments: [number, number][] = [];
+  let cursor = -length / 2;
+  sortedOpenings.forEach((center) => {
+    const start = center - doorWidth / 2;
+    if (start > cursor) segments.push([cursor, start]);
+    cursor = center + doorWidth / 2;
+  });
+  if (cursor < length / 2) segments.push([cursor, length / 2]);
+
+  return (
+    <group
+      position={position}
+      rotation={axis === 'z' ? [0, Math.PI / 2, 0] : [0, 0, 0]}
+    >
+      {segments.map(([start, end], index) => {
+        const segmentLength = end - start;
+        const center = (start + end) / 2;
+        return (
+          <group key={`segment-${index}`} position={[center, 0, 0]}>
+            <mesh position={[0, 0.08, 0]}>
+              <boxGeometry args={[segmentLength, 0.16, 0.16]} />
+              <meshStandardMaterial color="#C9B9A7" />
+            </mesh>
+            <mesh position={[0, 1.18, 0]}>
+              <boxGeometry args={[segmentLength, 2.04, 0.075]} />
+              <meshStandardMaterial color="#BCE3DC" transparent opacity={0.28} />
+            </mesh>
+            <mesh position={[0, 2.25, 0]}>
+              <boxGeometry args={[segmentLength, 0.12, 0.16]} />
+              <meshStandardMaterial color="#303B3B" />
+            </mesh>
+            {[-segmentLength / 2, segmentLength / 2].map((x) => (
+              <mesh key={x} position={[x, 1.18, 0]}>
+                <boxGeometry args={[0.07, 2.2, 0.17]} />
+                <meshStandardMaterial color="#303B3B" />
+              </mesh>
+            ))}
+          </group>
+        );
+      })}
+      {sortedOpenings.map((center) => (
+        <group key={`door-${center}`} position={[center, 0, 0]}>
+          {[-doorWidth / 2, doorWidth / 2].map((x) => (
+            <mesh key={x} position={[x, 1.08, 0]}>
+              <boxGeometry args={[0.08, 2.16, 0.18]} />
+              <meshStandardMaterial color="#303B3B" />
+            </mesh>
+          ))}
+          <mesh position={[0, 2.16, 0]}>
+            <boxGeometry args={[doorWidth, 0.08, 0.18]} />
+            <meshStandardMaterial color="#303B3B" />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function OpenOfficePod({
+  position,
+  accent,
+}: {
+  position: [number, number, number];
+  accent: string;
+}) {
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.72, 0]}>
+        <boxGeometry args={[2.3, 0.12, 1.25]} />
+        <meshStandardMaterial color="#D8C6AF" />
+      </mesh>
+      {[-1.02, 1.02].map((x) =>
+        [-0.48, 0.48].map((z) => (
+          <mesh key={`${x}-${z}`} position={[x, 0.36, z]}>
+            <boxGeometry args={[0.1, 0.72, 0.1]} />
+            <meshStandardMaterial color="#6D6256" />
+          </mesh>
+        ))
+      )}
+      {[-0.5, 0.5].map((x) => (
+        <group key={x}>
+          <mesh position={[x, 1.0, 0]}>
+            <boxGeometry args={[0.72, 0.42, 0.07]} />
+            <meshStandardMaterial color="#30383D" />
+          </mesh>
+          <mesh position={[x, 0.78, 0.035]}>
+            <boxGeometry args={[0.78, 0.045, 0.08]} />
+            <meshStandardMaterial color={accent} />
+          </mesh>
+          {[-1, 1].map((side) => (
+            <mesh key={side} position={[x, 0.38, side * 0.9]}>
+              <boxGeometry args={[0.42, 0.55, 0.42]} />
+              <meshStandardMaterial color="#71817C" />
+            </mesh>
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function ConferenceTable({
+  position,
+  size,
+}: {
+  position: [number, number, number];
+  size: [number, number];
+}) {
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.72, 0]}>
+        <boxGeometry args={[size[0], 0.12, size[1]]} />
+        <meshStandardMaterial color="#8A674A" />
+      </mesh>
+      {[-size[0] / 2 + 0.15, size[0] / 2 - 0.15].map((x) =>
+        [-size[1] / 2 + 0.15, size[1] / 2 - 0.15].map((z) => (
+          <mesh key={`${x}-${z}`} position={[x, 0.36, z]}>
+            <boxGeometry args={[0.1, 0.72, 0.1]} />
+            <meshStandardMaterial color="#5F5145" />
+          </mesh>
+        ))
+      )}
+      {[-1, 1].map((side) =>
+        [-0.65, 0, 0.65].map((offset) => (
+          <mesh
+            key={`${side}-${offset}`}
+            position={[offset, 0.34, side * (size[1] / 2 + 0.42)]}
+          >
+            <boxGeometry args={[0.42, 0.62, 0.4]} />
+            <meshStandardMaterial color="#687B76" />
+          </mesh>
+        ))
+      )}
+    </group>
+  );
+}
+
 function DioramaArchitecture({
   shelfAlert,
   approvedCount,
@@ -872,8 +815,8 @@ function DioramaArchitecture({
   const hqScreenTex = useMemo(
     () =>
       createScreenTexture(
-        'MC COFFE HQ',
-        '6 CỬA HÀNG TP.HCM · KHO TRUNG TÂM',
+        'MC OPERATIONS',
+        'ĐIỀU PHỐI CHUỖI CUNG ỨNG',
         '#6CE0C8',
         [52, 84, 68, 95, 76]
       ),
@@ -896,109 +839,119 @@ function DioramaArchitecture({
 
   return (
     <>
-      {/* Nền khuôn viên bên ngoài trụ sở (cỏ xanh dịu & sân gạch xám ấm) */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, 0]}>
-        <planeGeometry args={[48, 42]} />
-        <meshStandardMaterial color="#A3B79A" />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.05, 0.8]}>
-        <planeGeometry args={[24, 17]} />
-        <meshStandardMaterial color="#D8CFC4" />
-      </mesh>
-      <NeighborhoodScene reducedMotion={reducedMotion} />
-
-      {/* Cây voxel xung quanh sân vườn */}
-      <VoxelTree position={[-10.5, 0, -6.8]} />
-      <VoxelTree position={[-6.2, 0, -7.2]} blossom />
-      <VoxelTree position={[0.2, 0, -7.4]} />
-      <VoxelTree position={[6.5, 0, -7.1]} blossom />
-      <VoxelTree position={[10.6, 0, -6.5]} />
-      <VoxelTree position={[-10.8, 0, 4.8]} blossom />
-      <VoxelTree position={[10.8, 0, 5.0]} />
-
-      {/* Tấm sàn chính tòa nhà MC Coffe (đỉnh ở y = -0.005 để lộ sàn gạch sáng & viền zone bên trên) */}
+      {/* Sàn cắt lớp giúp thấy rõ toàn bộ mặt bằng văn phòng */}
       <mesh position={[0, -0.085, 0]}>
-        <boxGeometry args={[17.8, 0.16, 12.2]} />
+        <boxGeometry args={[24.5, 0.18, 17.4]} />
         <meshStandardMaterial color="#3B2A20" />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
-        <planeGeometry args={[17.4, 11.8]} />
+        <planeGeometry args={[24.1, 17.0]} />
         <meshStandardMaterial map={floorTex} />
       </mesh>
 
-      {/* Hành lang tối màu có vạch dẫn sáng chia cắt 5 khu vực */}
+      {/* Hai trục hành lang nối các phòng ban và để nhân sự di chuyển */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
-        <planeGeometry args={[17.4, 0.72]} />
+        <planeGeometry args={[24.0, 0.62]} />
         <meshStandardMaterial color="#252A30" />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-2.95, 0.012, -2.8]}>
-        <planeGeometry args={[0.42, 4.9]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, -2.05]}>
+        <planeGeometry args={[24.0, 0.58]} />
         <meshStandardMaterial color="#252A30" />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[2.65, 0.012, -2.8]}>
-        <planeGeometry args={[0.42, 4.9]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, 2.05]}>
+        <planeGeometry args={[24.0, 0.58]} />
         <meshStandardMaterial color="#252A30" />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 2.8]}>
-        <planeGeometry args={[0.48, 4.9]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, 0]}>
+        <planeGeometry args={[0.62, 4.1]} />
         <meshStandardMaterial color="#252A30" />
       </mesh>
 
-      {/* Tường cắt lớp phía sau & bên trái (vách kính khung nhôm đen) */}
-      <mesh position={[0, 1.5, -5.85]}>
-        <boxGeometry args={[17.6, 3.0, 0.16]} />
+      {/* Vách ngoài và hệ phòng bằng kính, có cửa mở thông vào hành lang */}
+      <mesh position={[0, 1.15, -8.55]}>
+        <boxGeometry args={[24.4, 2.3, 0.18]} />
         <meshStandardMaterial color="#DFD6CA" />
       </mesh>
-      <mesh position={[0, 1.7, -5.75]}>
-        <boxGeometry args={[16.8, 1.8, 0.05]} />
+      <mesh position={[0, 1.85, -8.43]}>
+        <boxGeometry args={[21.8, 0.8, 0.05]} />
         <meshStandardMaterial color="#BCE3DC" transparent opacity={0.32} />
       </mesh>
-      <mesh position={[-8.85, 1.5, 0]}>
-        <boxGeometry args={[0.16, 3.0, 12.0]} />
+      <mesh position={[-12.15, 1.15, 0]}>
+        <boxGeometry args={[0.18, 2.3, 17.2]} />
         <meshStandardMaterial color="#DFD6CA" />
       </mesh>
-      {/* Cột thép đen kiến trúc ở các góc */}
+      <mesh position={[12.15, 1.15, 0]}>
+        <boxGeometry args={[0.18, 2.3, 17.2]} />
+        <meshStandardMaterial color="#DFD6CA" />
+      </mesh>
+      {[-7.225, 7.225].map((x) => (
+        <mesh key={x} position={[x, 1.15, 8.55]}>
+          <boxGeometry args={[9.65, 2.3, 0.18]} />
+          <meshStandardMaterial color="#DFD6CA" />
+        </mesh>
+      ))}
+      <mesh position={[-2.35, 1.08, 8.55]}>
+        <boxGeometry args={[0.12, 2.16, 0.22]} />
+        <meshStandardMaterial color="#303B3B" />
+      </mesh>
+      <mesh position={[2.35, 1.08, 8.55]}>
+        <boxGeometry args={[0.12, 2.16, 0.22]} />
+        <meshStandardMaterial color="#303B3B" />
+      </mesh>
+      <PartitionWall position={[0, 0, -2.8]} length={24} openings={[-9.6, -4.8, 0, 4.8, 9.6]} />
+      {[-7.2, -2.4, 2.4, 7.2].map((x) => (
+        <PartitionWall key={`north-${x}`} position={[x, 0, -5.65]} length={5.7} axis="z" />
+      ))}
+      <PartitionWall position={[0, 0, 2.8]} length={24} openings={[-9, -3, 3, 9]} />
+      {[-6, 0, 6].map((x) => (
+        <PartitionWall key={`south-${x}`} position={[x, 0, 5.05]} length={3.5} axis="z" />
+      ))}
+      <PartitionWall position={[0, 0, 7.35]} length={24} openings={[-9, -3, 0, 3, 9]} />
+
+      {/* Cột khung ở bốn góc mặt bằng */}
       {[
-        [-8.8, -5.8],
-        [0, -5.8],
-        [8.8, -5.8],
-        [-8.8, 5.8],
-        [8.8, 5.8],
+        [-12.05, -8.45],
+        [12.05, -8.45],
+        [-12.05, 8.45],
+        [12.05, 8.45],
       ].map(([cx, cz], i) => (
         <mesh key={i} position={[cx, 1.55, cz]}>
-          <boxGeometry args={[0.26, 3.1, 0.26]} />
+          <boxGeometry args={[0.28, 2.6, 0.28]} />
           <meshStandardMaterial color="#232930" />
         </mesh>
       ))}
 
-      {/* Kho trung tâm (KV1): Kệ hàng, bao cà phê hạt, xe đẩy hàng & Kệ sữa FEFO */}
-      <group position={[-7.3, 0, -3.5]}>
-        <mesh position={[0, 1.05, -1.1]}>
-          <boxGeometry args={[2.1, 2.1, 0.7]} />
-          <meshStandardMaterial color="#5A4336" />
-        </mesh>
-        {[-0.55, 0.15, 0.8].map((bx, i) => (
-          <mesh key={i} position={[bx, 0.28, -0.2]}>
-            <boxGeometry args={[0.48, 0.52, 0.42]} />
-            <meshStandardMaterial color="#8C6239" />
-          </mesh>
+      {/* Kho tiếp nhận và kệ FEFO */}
+      <group position={[-9.5, 0, 5.0]}>
+        {[-0.8, 0.8].map((x) => (
+          <group key={x} position={[x, 0, -0.8]}>
+            <mesh position={[0, 1.0, 0]}>
+              <boxGeometry args={[0.22, 2.0, 2.2]} />
+              <meshStandardMaterial color="#5A4336" />
+            </mesh>
+            {[-0.65, 0, 0.65].map((y) => (
+              <mesh key={y} position={[0, y + 0.35, 0]}>
+                <boxGeometry args={[1.8, 0.08, 2.0]} />
+                <meshStandardMaterial color="#A8896D" />
+              </mesh>
+            ))}
+          </group>
         ))}
-        {/* Kệ sữa & topping với dải màu FEFO */}
-        <group position={[0.2, 0, 1.4]}>
-          <mesh position={[0, 0.8, 0]}>
-            <boxGeometry args={[1.0, 1.6, 0.65]} />
+        <group position={[0, 0, 1.0]}>
+          <mesh position={[0, 0.75, 0]}>
+            <boxGeometry args={[1.0, 1.5, 0.65]} />
             <meshStandardMaterial color="#FCF8F2" />
           </mesh>
-          <mesh position={[0.52, 1.25, 0]}>
+          <mesh position={[0.52, 1.1, 0]}>
             <boxGeometry args={[0.06, 0.34, 0.55]} />
             <meshStandardMaterial color={badgeColor} />
           </mesh>
-          <Html position={[0, 1.88, 0]} center zIndexRange={[8, 0]}>
+          <Html position={[0, 1.72, 0]} center zIndexRange={[8, 0]}>
             <div
               style={{ borderColor: badgeColor }}
               className="whitespace-nowrap rounded-lg border-2 bg-[#FCF8F2] px-2 py-1 text-[11px] font-bold text-[#3B2A20] shadow-md"
             >
-              <span style={{ color: badgeColor }}>●</span> Kệ sữa FEFO:{' '}
+              <span style={{ color: badgeColor }}>●</span> FEFO:{' '}
               {shelfAlert.expiredCount > 0
                 ? `${shelfAlert.expiredCount} lô quá hạn`
                 : shelfAlert.soonCount > 0
@@ -1008,118 +961,100 @@ function DioramaArchitecture({
           </Html>
         </group>
       </group>
+      <ConferenceTable position={[-9.6, 0, -5.7]} size={[2.9, 1.45]} />
+      <OpenOfficePod position={[-6.0, 0, 0.2]} accent="#2F5D50" />
+      <OpenOfficePod position={[6.0, 0, 0.2]} accent="#B9783F" />
 
-      {/* Bàn làm việc cho KV1, KV2, KV3, KV4 */}
+      {/* Pantry nội bộ, tách khỏi khu làm việc chung */}
+      <group position={[9.6, 0, -5.8]}>
+        <mesh position={[0, 0.55, 0]}>
+          <boxGeometry args={[2.8, 1.1, 0.75]} />
+          <meshStandardMaterial color="#71817C" />
+        </mesh>
+        <mesh position={[0, 1.13, 0]}>
+          <boxGeometry args={[2.85, 0.08, 0.8]} />
+          <meshStandardMaterial color="#D8C6AF" />
+        </mesh>
+        <mesh position={[-0.75, 1.35, 0]}>
+          <boxGeometry args={[0.45, 0.36, 0.4]} />
+          <meshStandardMaterial color="#F1E9DD" />
+        </mesh>
+        <mesh position={[0.78, 0.95, -0.1]}>
+          <boxGeometry args={[0.72, 0.72, 0.55]} />
+          <meshStandardMaterial color="#DDE4E0" />
+        </mesh>
+      </group>
+
+      {/* Phòng tài chính, phòng dự án và ban điều hành */}
       <DeskStation
-        position={[-4.8, 0, -3.4]}
-        screenTitle="DỰ BÁO ROP & FEFO"
-        screenSub="30 NGÀY · 6 CỬA HÀNG"
-        accent="#2F5D50"
-        bars={[45, 78, 62, 92, 55]}
-        reducedMotion={reducedMotion}
-      />
-      <DeskStation
-        position={[0.0, 0, -3.5]}
-        screenTitle="BẢN ĐỒ CÀ PHÊ VN"
-        screenSub="TÂY NGUYÊN · CẦU ĐẤT · ĐÀ LẠT"
-        accent="#B9783F"
-        bars={[88, 64, 72, 95, 81]}
-        reducedMotion={reducedMotion}
-      />
-      <DeskStation
-        position={[5.4, 0, -3.4]}
-        screenTitle="ĐẶT HÀNG & RFQ"
-        screenSub="TẠO ĐƠN NHÁP TỰ ĐỘNG"
-        accent="#E09F5A"
-        bars={[60, 74, 85, 50, 90]}
-        reducedMotion={reducedMotion}
-      />
-      <DeskStation
-        position={[-4.0, 0, 1.85]}
+        position={[-3.1, 0, 5.0]}
         screenTitle="NGÂN SÁCH & 3-WAY"
         screenSub="TUÂN THỦ · ĐỐI CHIẾU"
         accent="#6CE0C8"
         bars={[90, 75, 42, 88, 66]}
         reducedMotion={reducedMotion}
       />
-
-      {/* Bộ Sofa tiếp khách có thảm kem ở KV4 */}
-      <group position={[-6.4, 0, 3.3]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.4, 0.015, 0]}>
-          <planeGeometry args={[2.1, 1.6]} />
-          <meshStandardMaterial color="#E6D5BE" />
-        </mesh>
-        <mesh position={[0, 0.25, -0.45]}>
-          <boxGeometry args={[1.3, 0.45, 0.55]} />
-          <meshStandardMaterial color="#83B5A5" />
-        </mesh>
-        <mesh position={[0.45, 0.16, 0.25]}>
-          <boxGeometry args={[0.7, 0.26, 0.45]} />
-          <meshStandardMaterial color="#B9783F" />
-        </mesh>
-      </group>
-
-      {/* KV5: Phòng Giám đốc + Quầy pha chế thử vị Sương Mai */}
-      <group position={[2.2, 0, 1.85]}>
-        <mesh position={[0, 0.65, 0]}>
-          <boxGeometry args={[2.3, 0.1, 1.0]} />
+      <ConferenceTable position={[3.0, 0, 5.0]} size={[3.4, 1.4]} />
+      <DeskStation
+        position={[9.0, 0, 5.0]}
+        screenTitle="MC OPERATIONS"
+        screenSub="ĐIỀU HÀNH · PHÊ DUYỆT"
+        accent="#B9783F"
+        bars={[52, 84, 68, 95, 76]}
+        reducedMotion={reducedMotion}
+      />
+      {approvedCount > 0 && (
+        <Html position={[9, 2.0, 5]} center zIndexRange={[8, 0]}>
+          <div className="whitespace-nowrap rounded border-2 border-[#2F5D50] bg-[#FCF8F2] px-2 py-0.5 text-[10px] font-extrabold text-[#2F5D50]">
+            ĐÃ DUYỆT ({approvedCount})
+          </div>
+        </Html>
+      )}
+      <group position={[0, 0, 7.85]}>
+        <mesh position={[0, 0.68, 0]}>
+          <boxGeometry args={[3.2, 0.16, 0.68]} />
           <meshStandardMaterial color="#6A452C" />
         </mesh>
-        <mesh position={[0, 0.32, 0.4]}>
-          <boxGeometry args={[2.2, 0.58, 0.85]} />
+        <mesh position={[0, 0.32, 0.22]}>
+          <boxGeometry args={[3.0, 0.58, 0.12]} />
           <meshStandardMaterial color="#3B2A20" />
         </mesh>
-        <mesh position={[0, 1.38, -1.2]}>
-          <planeGeometry args={[2.1, 1.05]} />
-          <meshBasicMaterial map={hqScreenTex} />
-        </mesh>
-        {/* Con dấu ĐÃ DUYỆT */}
-        <mesh position={[-0.55, 0.78, 0.15]}>
-          <cylinderGeometry args={[0.14, 0.16, 0.08, 16]} />
-          <meshStandardMaterial color={approvedCount > 0 ? '#2F5D50' : '#B9783F'} />
-        </mesh>
-        {approvedCount > 0 && (
-          <Html position={[-0.55, 1.1, 0.15]} center zIndexRange={[8, 0]}>
-            <div className="whitespace-nowrap rounded border-2 border-[#2F5D50] bg-[#FCF8F2] px-2 py-0.5 text-[10px] font-extrabold text-[#2F5D50]">
-              ĐÃ DUYỆT ({approvedCount})
-            </div>
-          </Html>
-        )}
+        <Html position={[0, 1.25, 0]} center zIndexRange={[8, 0]}>
+          <div className="whitespace-nowrap rounded-lg bg-[#FCF8F2] px-3 py-1 text-xs font-bold tracking-widest text-[#3B2A20] shadow">
+            LỄ TÂN · MC COFFE
+          </div>
+        </Html>
       </group>
-
-      {/* Vách kính giữa bàn Giám đốc và Quầy pha chế */}
-      <mesh position={[4.1, 0.9, 2.7]}>
-        <boxGeometry args={[0.06, 1.8, 3.6]} />
-        <meshStandardMaterial color="#BCE3DC" transparent opacity={0.32} />
+      <mesh position={[0, 1.65, 8.42]}>
+        <planeGeometry args={[2.8, 1.35]} />
+        <meshBasicMaterial map={hqScreenTex} />
       </mesh>
 
-      {/* Quầy pha chế thử vị bên phải KV5 */}
-      <group position={[6.1, 0, 2.7]}>
-        <mesh position={[0, 0.56, 0]}>
-          <boxGeometry args={[2.5, 1.12, 1.0]} />
-          <meshStandardMaterial color="#3B2A20" />
-        </mesh>
-        <mesh position={[0, 1.14, 0]}>
-          <boxGeometry args={[2.56, 0.08, 1.06]} />
-          <meshStandardMaterial color="#D8B388" />
-        </mesh>
-        <mesh position={[-0.65, 1.44, 0]}>
-          <boxGeometry args={[0.42, 0.56, 0.42]} />
-          <meshStandardMaterial color="#B9783F" />
-        </mesh>
-        <mesh position={[0.25, 1.38, 0]}>
-          <boxGeometry args={[0.72, 0.44, 0.48]} />
-          <meshStandardMaterial color="#252B33" />
-        </mesh>
-        <SteamPuff position={[0.85, 1.24, 0.2]} reducedMotion={reducedMotion} />
-      </group>
-
-      {/* Cây xanh voxel trang trí trong văn phòng */}
-      <PottedVoxelPlant position={[-8.2, 0, -0.8]} />
-      <PottedVoxelPlant position={[-2.6, 0, -4.9]} />
-      <PottedVoxelPlant position={[2.8, 0, -4.9]} />
-      <PottedVoxelPlant position={[8.2, 0, 0.8]} />
-      <PottedVoxelPlant position={[-0.7, 0, 4.9]} />
+      {/* Workstation theo đúng phòng chức năng ở dãy trên */}
+      <DeskStation
+        position={[-4.8, 0, -5.75]}
+        screenTitle="DỰ BÁO & FEFO"
+        screenSub="TỒN KHO · NHU CẦU"
+        accent="#2F5D50"
+        bars={[45, 78, 62, 92, 55]}
+        reducedMotion={reducedMotion}
+      />
+      <DeskStation
+        position={[0, 0, -5.75]}
+        screenTitle="NGUỒN CUNG"
+        screenSub="NHÀ CUNG CẤP · RỦI RO"
+        accent="#B9783F"
+        bars={[88, 64, 72, 95, 81]}
+        reducedMotion={reducedMotion}
+      />
+      <DeskStation
+        position={[4.8, 0, -5.75]}
+        screenTitle="THU MUA & RFQ"
+        screenSub="ĐÀM PHÁN · ĐƠN HÀNG"
+        accent="#E09F5A"
+        bars={[60, 74, 85, 50, 90]}
+        reducedMotion={reducedMotion}
+      />
     </>
   );
 }
@@ -1269,7 +1204,7 @@ export default function OfficeScene3D({
         intensity={lightPalette.sunInt}
         color={lightPalette.sunColor}
       />
-      <pointLight position={[6.1, 2.8, 2.7]} intensity={0.65} color="#FFD7A3" />
+      <pointLight position={[0, 2.8, 7.7]} intensity={0.65} color="#FFD7A3" />
 
       <ContactShadows
         position={[0, 0.01, 0]}
@@ -1313,18 +1248,29 @@ export default function OfficeScene3D({
         />
       ))}
 
-      {/* Nhân sự phụ làm việc trong kho & quầy pha chế (không hiện tag để gọn) */}
-      <PixelCharacter
-        role="warehouse_helper"
-        position={[-6.5, 0, -1.8]}
+      <WalkingStaff
+        path={INDOOR_WALKING_PATH}
+        shirtColor="#4D7B68"
+        trousersColor="#334640"
+        phase={0.08}
+        speed={0.72}
         reducedMotion={reducedMotion}
-        isMobile={isMobile}
       />
-      <PixelCharacter
-        role="barista"
-        position={[6.2, 0, 1.8]}
+      <WalkingStaff
+        path={INDOOR_WALKING_PATH}
+        shirtColor="#C27A4A"
+        trousersColor="#4E3A31"
+        phase={0.42}
+        speed={0.68}
         reducedMotion={reducedMotion}
-        isMobile={isMobile}
+      />
+      <WalkingStaff
+        path={INDOOR_WALKING_PATH}
+        shirtColor="#5E7184"
+        trousersColor="#34404D"
+        phase={0.74}
+        speed={0.76}
+        reducedMotion={reducedMotion}
       />
 
       {transferFrom && transferTo && (

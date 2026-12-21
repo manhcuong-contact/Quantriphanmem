@@ -1,6 +1,6 @@
-# Sương Mai Coffee — AI Procurement & Supply Chain Office
+# MC Operations — AI Procurement & Supply Chain Platform
 
-Hệ thống mô phỏng văn phòng thu mua thông minh cho chuỗi cà phê giả định **Sương Mai Coffee** (6 cửa hàng tại TP.HCM + 1 kho trung tâm), kết nối xuyên suốt **Kho — Mua hàng (AI Agent) — Kế toán & Ngân sách** trên một nguồn dữ liệu chung.
+Nền tảng điều phối chuỗi cung ứng cho doanh nghiệp mẫu **MC Coffe** (6 cửa hàng tại TP.HCM + 1 kho trung tâm), kết nối **Kho — Thu mua — Tài chính — Phê duyệt** trên một nguồn dữ liệu chung. Không gian văn phòng 3D thể hiện các phòng chức năng, khu làm việc chung và nhân sự di chuyển bên trong.
 
 > Đồ án môn Quản trị — Chi phí 0 đồng, 100% dữ liệu giả định.
 
@@ -79,4 +79,4 @@ Trong `development`, khi không có cấu hình Supabase, ứng dụng vẫn h�
 
 ## 4. Đăng nhập demo
 
-Ở local/E2E, trang đăng nhập có một nút **Vào văn phòng MC Coffe** cho người điều hành. Production hiển thị email/mật khẩu Supabase Auth cho email allowlist. Các Agent Kho, Mua hàng và Kế toán phối hợp bên trong quy trình thay vì yêu cầu đổi qua lại giữa năm tài khoản.
+Ở local/E2E, trang đăng nhập có nút **Vào MC Operations** cho người điều hành. Production hiển thị email/mật khẩu Supabase Auth cho email allowlist. Các Agent Kho, Thu mua và Tài chính phối hợp bên trong quy trình thay vì yêu cầu đổi qua lại giữa năm tài khoản.

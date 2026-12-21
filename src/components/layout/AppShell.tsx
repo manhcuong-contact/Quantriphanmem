@@ -42,7 +42,7 @@ export default function AppShell({
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5">
           <div className="flex flex-wrap items-center gap-6">
             <Link href="/office" className="font-display text-xl font-bold tracking-tight">
-              MC Coffe
+              MC Operations
             </Link>
             <nav aria-label="Điều hướng chính" className="flex flex-wrap gap-3 text-sm">
               {NAV_ITEMS.map((item) => (

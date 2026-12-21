@@ -15,7 +15,7 @@ test('requires a session to start an agent workflow', async ({ request }) => {
 
 test('runs a sample request, pauses for approval, then completes the PO', async ({ page }) => {
   await page.goto('/login?next=/office');
-  await page.getByRole('button', { name: 'Vào văn phòng MC Coffe' }).click();
+  await page.getByRole('button', { name: 'Vào MC Operations' }).click();
 
   await expect(page).toHaveURL(/\/office$/);
   await expect(page.getByText('Demo 0đ · chưa cấu hình GEMINI_API_KEY')).toBeVisible();
