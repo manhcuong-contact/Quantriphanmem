@@ -840,7 +840,8 @@ function DioramaArchitecture({
   return (
     <>
       {/* Sàn cắt lớp giúp thấy rõ toàn bộ mặt bằng văn phòng */}
-      <mesh position={[0, -0.085, 0]}>
+      {/* Keep the slab below the tile plane to prevent z-fighting while orbiting. */}
+      <mesh position={[0, -0.11, 0]}>
         <boxGeometry args={[24.5, 0.18, 17.4]} />
         <meshStandardMaterial color="#3B2A20" />
       </mesh>
