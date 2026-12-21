@@ -4,7 +4,9 @@ import type { OrchestratorScenario } from './orchestrator';
 export interface ProcurementRequestIntent {
   scenario: OrchestratorScenario;
   departmentCode: 'DEPT-OPS' | 'DEPT-MKT';
+  departmentExplicit?: boolean;
   requestedSkus: string[];
+  recognized: boolean;
 }
 
 const DISTINCTIVE_SINGLE_TERMS = new Set(['matcha', 'syrup', 'arabica', 'robusta']);
@@ -22,6 +24,14 @@ export function resolveProcurementRequest(
   seed: SeedDataset
 ): ProcurementRequestIntent {
   const normalizedRequest = normalizeText(request);
+  const genericInventoryRequest =
+    /kiem tra (?:tinh hinh )?(?:ton kho|hang ton)|kiem ke (?:ton kho|hang ton)|de xuat nhap hang dinh ky|kiem tra nhu cau nhap hang/.test(
+      normalizedRequest
+    );
+  const procurementAction =
+    /nhap hang|de xuat|dat hang|mua\b|thu mua|ton kho|kiem ke|reorder|stock|tim nguon|nguon cung/.test(
+      normalizedRequest
+    );
   const requestedSkus = seed.products
     .filter((product) => {
       const sku = normalizeText(product.sku);
@@ -57,11 +67,18 @@ export function resolveProcurementRequest(
     scenario = 'scenario_5_noel_spike';
   }
 
+  const marketingDepartmentExplicit = /marketing|tiep thi|phong marketing/.test(
+    normalizedRequest
+  );
+  const operationsDepartmentExplicit =
+    /van hanh|phong ops|bo phan ops|operations/.test(normalizedRequest);
+  const departmentExplicit = marketingDepartmentExplicit || operationsDepartmentExplicit;
+
   return {
     scenario,
-    departmentCode: /marketing|tiep thi|phong marketing/.test(normalizedRequest)
-      ? 'DEPT-MKT'
-      : 'DEPT-OPS',
+    departmentCode: marketingDepartmentExplicit ? 'DEPT-MKT' : 'DEPT-OPS',
+    departmentExplicit,
     requestedSkus,
+    recognized: genericInventoryRequest || (requestedSkus.length > 0 && procurementAction),
   };
 }

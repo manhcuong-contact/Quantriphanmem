@@ -37,6 +37,7 @@ export interface OrchestratorRequest {
   mode: AgentExecutionMode;
   requestedSkus?: string[];
   departmentCode?: 'DEPT-OPS' | 'DEPT-MKT';
+  userRequest?: string;
   untrustedSupplierNote?: string;
   resumeFromStep?: PipelineStepName;
   previousRuns?: AgentRun[];
@@ -122,7 +123,11 @@ const AuditorNarrativeSchema = z.object({
   confidence: z.number().min(0).max(1),
 });
 
-function selectSkusForScenario(scenario: OrchestratorScenario, seed: SeedDataset): string[] {
+function selectSkusForScenario(
+  scenario: OrchestratorScenario,
+  seed: SeedDataset,
+  departmentCode: 'DEPT-OPS' | 'DEPT-MKT' = 'DEPT-OPS'
+): string[] {
   switch (scenario) {
     case 'scenario_1_normal':
       return ['PK-CUP-15', 'SG-WHT-14'];
@@ -136,9 +141,9 @@ function selectSkusForScenario(scenario: OrchestratorScenario, seed: SeedDataset
       return ['MK-FRS-04', 'PK-CUP-15'];
     case 'all_needed':
     default:
+      const departmentId = seed.departments.find((d) => d.code === departmentCode)?.id;
       return seed.products
-        .filter((p) => p.departmentId === seed.departments[0].id)
-        .slice(0, 8)
+        .filter((p) => p.departmentId === departmentId)
         .map((p) => p.sku);
   }
 }
@@ -187,7 +192,9 @@ export async function runProcurementOrchestrator(
   const runGroupId = crypto.randomUUID();
   const nowIso = new Date().toISOString();
   const isDemoInitial = req.mode === 'demo';
-  const injectionDetected = detectPromptInjectionAttempt(req.untrustedSupplierNote);
+  const injectionDetected = detectPromptInjectionAttempt(
+    [req.userRequest, req.untrustedSupplierNote].filter(Boolean).join('\n')
+  );
 
   const stepOrder: PipelineStepName[] = ['forecast', 'sourcing', 'po_negotiation', 'auditor'];
   const startIdx = req.resumeFromStep ? stepOrder.indexOf(req.resumeFromStep) : 0;
@@ -195,7 +202,7 @@ export async function runProcurementOrchestrator(
 
   const targetSkus = req.requestedSkus?.length
     ? req.requestedSkus
-    : selectSkusForScenario(req.scenario, seed);
+    : selectSkusForScenario(req.scenario, seed, req.departmentCode);
   const targetProducts = seed.products.filter((p) => targetSkus.includes(p.sku));
 
   const department =
@@ -213,6 +220,7 @@ export async function runProcurementOrchestrator(
   const t1 = Date.now();
   const forecastSkills: SkillUsageRecord[] = [];
   const forecastCalcResults: ReorderCalculationResult[] = [];
+  let forecastModelUsed: string | null = null;
 
   for (const product of targetProducts) {
     const inv = seed.inventory.find((i) => i.productId === product.id)!;
@@ -301,6 +309,7 @@ export async function runProcurementOrchestrator(
     if (req.mode === 'gemini') {
       const sysPrompt = buildAgentSystemPrompt('forecast', undefined, req.skillsRoot);
       const userPrompt = `Dựa trên skill \`${loaded.skill.name}\` v${loaded.skill.version} và kết quả tính toán JSON sau, hãy tóm tắt ngắn gọn tình hình đặt hàng bằng tiếng Việt:
+${req.userRequest ? `Yêu cầu của người dùng: ${wrapUntrustedData('user_request', req.userRequest)}\n` : ''}
 ${wrapUntrustedData('supplier_or_product_note', req.untrustedSupplierNote)}
 <calc_results>
 ${JSON.stringify(
@@ -327,6 +336,7 @@ ${JSON.stringify(
         forecastSummary = gem.data.summary;
         forecastConfidence = gem.data.confidence;
         forecastTokens = gem.tokenUsage;
+        forecastModelUsed = gem.modelUsed ?? null;
       } else {
         fallbackToDemo(gem.errorMessage ?? 'Gemini không trả về kết quả.');
       }
@@ -346,6 +356,7 @@ ${JSON.stringify(
         expiringAlertsCount: expiringAlerts.length,
       },
       reasoning: forecastSummary,
+      modelUsed: forecastModelUsed,
       confidence: forecastConfidence,
       skillsUsed: forecastSkills,
       tokenUsage: forecastTokens,
@@ -429,6 +440,7 @@ ${JSON.stringify(
         : `Đã chấm điểm và chọn nhà cung cấp tối ưu cho ${sourcingResults.length} mặt hàng, kèm phương án dự phòng và tính lại ROP/Q theo thời gian giao mới.`;
     let sourcingConf = 0.92;
     let sourcingTokens = 0;
+    let sourcingModelUsed: string | null = null;
 
     if (modeUsed === 'gemini') {
       const sysPrompt = buildAgentSystemPrompt('sourcing', undefined, req.skillsRoot);
@@ -449,6 +461,7 @@ ${JSON.stringify(
         sourcingSummary = gem.data.summary;
         sourcingConf = gem.data.confidence;
         sourcingTokens = gem.tokenUsage;
+        sourcingModelUsed = gem.modelUsed ?? null;
       } else {
         fallbackToDemo(gem.errorMessage ?? 'Gemini không trả về kết quả.');
       }
@@ -470,6 +483,7 @@ ${JSON.stringify(
         })),
       },
       reasoning: sourcingSummary,
+      modelUsed: sourcingModelUsed,
       confidence: sourcingConf,
       skillsUsed: [loaded.usage],
       tokenUsage: sourcingTokens,
@@ -529,6 +543,8 @@ ${JSON.stringify(
       loop === 0
         ? `Đã lập PO nháp và email hỏi giá (RFQ) gửi ${primarySupplier.name} với tổng giá trị ${totalAmountVnd.toLocaleString('vi-VN')} đ.`
         : `Đã điều chỉnh PO nháp lần ${loop} theo yêu cầu của Auditor, tổng giá trị mới: ${totalAmountVnd.toLocaleString('vi-VN')} đ.`;
+    let poTokens = 0;
+    let poModelUsed: string | null = null;
 
     if (modeUsed === 'gemini' && loop === 0) {
       const sysPrompt = buildAgentSystemPrompt('po_negotiation', undefined, req.skillsRoot);
@@ -546,6 +562,8 @@ ${wrapUntrustedData('supplier_note', req.untrustedSupplierNote)}
           body: gem.data.emailBody,
         };
         poReasoning = gem.data.reasoning;
+        poTokens = gem.tokenUsage;
+        poModelUsed = gem.modelUsed ?? null;
       } else {
         fallbackToDemo(gem.errorMessage ?? 'Gemini không trả về kết quả.');
       }
@@ -566,9 +584,10 @@ ${wrapUntrustedData('supplier_note', req.untrustedSupplierNote)}
           supplierCode: primarySupplier.code,
         },
         reasoning: poReasoning,
+        modelUsed: poModelUsed,
         confidence: 0.93,
         skillsUsed: poSkills,
-        tokenUsage: 0,
+        tokenUsage: poTokens,
         durationMs: Date.now() - t3,
         errorMessage: null,
         isDemoReplay: modeUsed === 'demo',
@@ -592,6 +611,8 @@ ${wrapUntrustedData('supplier_note', req.untrustedSupplierNote)}
     if (check.passed) {
       finalPOStatus = 'pending_approval';
       let auditorMsg = `${check.message} AI Giám đốc Lan Anh sẽ tự phê duyệt theo chính sách ngân sách.`;
+      let auditorTokens = 0;
+      let auditorModelUsed: string | null = null;
       if (modeUsed === 'gemini') {
         const sysPrompt = buildAgentSystemPrompt('auditor', undefined, req.skillsRoot);
         const gem = await callGeminiStructured({
@@ -601,6 +622,8 @@ ${wrapUntrustedData('supplier_note', req.untrustedSupplierNote)}
         });
         if (gem.ok && gem.data) {
           auditorMsg = `${gem.data.recommendation} — ${gem.data.reasoning} AI Giám đốc Lan Anh tự phê duyệt theo chính sách ngân sách.`;
+          auditorTokens = gem.tokenUsage;
+          auditorModelUsed = gem.modelUsed ?? null;
         } else {
           fallbackToDemo(gem.errorMessage ?? 'Gemini không trả về kết quả.');
         }
@@ -616,9 +639,10 @@ ${wrapUntrustedData('supplier_note', req.untrustedSupplierNote)}
         inputSummary: `Kiểm ngân sách phòng ${department.name}`,
         outputJson: { ...budgetSummary },
         reasoning: auditorMsg,
+        modelUsed: auditorModelUsed,
         confidence: 0.98,
         skillsUsed: [auditorSkill.usage],
-        tokenUsage: 0,
+        tokenUsage: auditorTokens,
         durationMs: Date.now() - t4,
         errorMessage: null,
         isDemoReplay: modeUsed === 'demo',

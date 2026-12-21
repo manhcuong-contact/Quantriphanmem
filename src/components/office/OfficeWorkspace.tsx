@@ -289,11 +289,18 @@ export default function OfficeWorkspace({
 
       const steps: AutoPilotStep[] = json.steps ?? [];
       await animateSteps(steps, steps, 0, false);
+      const geminiModelsUsed: string[] = json.geminiModelsUsed ?? [];
+      const geminiStatus =
+        geminiModelsUsed.length > 0
+          ? `Gemini Flash (${geminiModelsUsed.join(', ')}) đã trả lời ${json.geminiSuccessfulCalls ?? geminiModelsUsed.length} lượt · ${json.geminiTokenUsage ?? 0} token`
+          : json.modeUsed === 'gemini' || (initialAiMode === 'gemini' && json.demoBanner)
+            ? 'Gemini đã được gọi nhưng không có phản hồi sử dụng được'
+            : 'Không gọi Gemini (chạy Demo)';
       setActivityLog(
-        json.finalStatus === 'paid'
+        `${json.finalStatus === 'paid'
           ? `Hoàn tất ${json.poNumber}: ${steps[steps.length - 1]?.detail ?? 'Các Agent đã hoàn tất xử lý.'}`
           : steps[steps.length - 1]?.detail ??
-              `Agent đã xử lý yêu cầu. Trạng thái: ${json.finalStatus}.`
+              `Agent đã xử lý yêu cầu. Trạng thái: ${json.finalStatus}.`} · ${geminiStatus}`
       );
       if (json.demoBanner) {
         setActivityLog((current) => `${current} · ${json.demoBanner}`);
@@ -331,6 +338,7 @@ export default function OfficeWorkspace({
             {runningPipeline ? 'Quy trình đang chạy' : 'Hệ thống sẵn sàng'}
           </span>
           <span
+            title="Chỉ cho biết API key đã được cấu hình; từng lần chạy sẽ báo model Gemini thực sự trả lời."
             className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${
               initialAiMode === 'gemini'
                 ? 'border-forest/20 bg-forest/10 text-forest'
@@ -338,7 +346,7 @@ export default function OfficeWorkspace({
             }`}
           >
             {initialAiMode === 'gemini'
-              ? 'Gemini API · đã cấu hình'
+              ? 'Gemini key · đã cấu hình'
               : 'Demo 0đ · chưa cấu hình GEMINI_API_KEY'}
           </span>
         </div>
@@ -648,8 +656,9 @@ export default function OfficeWorkspace({
                   className="w-full resize-y rounded-xl border border-border-warm bg-white px-3 py-2 text-xs leading-5 text-espresso placeholder:text-espresso-soft/70 focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20 disabled:bg-cream"
                 />
                 <span className="block text-[10px] leading-4 text-espresso-soft">
-                  Gemini hỗ trợ diễn giải; tính toán tồn kho, nhà cung cấp và ngân sách theo quy tắc
-                  hệ thống. AI Giám đốc Lan Anh tự duyệt khi ngân sách và các quy tắc kiểm soát đều đạt.
+                  Gemini Flash hỗ trợ phân loại yêu cầu chưa khớp tên/SKU và diễn giải; số lượng, nhà
+                  cung cấp, ngân sách vẫn do quy tắc hệ thống tính. Yêu cầu không rõ sẽ dừng để hỏi
+                  lại, không chạy thay bằng tình huống mẫu. Lan Anh tự duyệt khi đủ điều kiện.
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">

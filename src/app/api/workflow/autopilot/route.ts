@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireUserWithPermission } from '@/lib/auth/session';
 import { resolveProcurementRequest } from '@/lib/agents/procurement-request';
+import { classifyProcurementRequest } from '@/lib/agents/procurement-request-ai';
 import { runProcurementOrchestrator } from '@/lib/agents/orchestrator';
 import { approveOrderAsAIDirector, getAIDirector } from '@/lib/agents/ai-director';
 import { checkBudgetForAmount } from '@/lib/procurement/budget-and-po';
@@ -156,16 +157,195 @@ async function startWorkflow(request: string, requestId: string) {
   }
 
   const intent = resolveProcurementRequest(request, snap);
+  const parsedDepartmentCode = intent.departmentCode;
+  let requestClassification: Awaited<ReturnType<typeof classifyProcurementRequest>> | null = null;
+  if (!intent.recognized && process.env.GEMINI_API_KEY?.trim()) {
+    requestClassification = await classifyProcurementRequest(request, snap);
+    if (!requestClassification.ok || !requestClassification.data) {
+      const detail = requestClassification.errorMessage
+        ? `Gemini không thể phân loại yêu cầu: ${requestClassification.errorMessage}`
+        : 'Gemini không trả về phân loại hợp lệ; không tạo đề xuất để tránh chạy nhầm yêu cầu.';
+      return NextResponse.json({
+        request,
+        finalStatus: 'needs_human',
+        poId: null,
+        poNumber: null,
+        totalAmountVnd: 0,
+        steps: [{
+          stepNumber: 1,
+          actorId: 'forecast',
+          actorLabel: 'Minh (Kho & Dự báo)',
+          targetZoneId: 'forecast',
+          title: 'Không thể xác định yêu cầu',
+          detail,
+          status: 'blocked',
+        }],
+        modeUsed: 'gemini',
+        geminiModelsUsed: [],
+        geminiTokenUsage: requestClassification.tokenUsage,
+        geminiSuccessfulCalls: 0,
+        demoBanner: 'Gemini không hoàn tất phần phân loại; chưa chạy quy trình thu mua.',
+      });
+    }
+
+    const classification = requestClassification.data;
+    const inconsistentScope =
+      classification.scope === 'all_needed' && classification.requestedSkus.length > 0;
+    if (
+      classification.scope === 'unsupported' ||
+      (classification.scope === 'specific_items' && classification.requestedSkus.length === 0) ||
+      inconsistentScope
+    ) {
+      const detail = inconsistentScope
+        ? 'Gemini trả về phạm vi yêu cầu không nhất quán; không tạo đề xuất để tránh chạy nhầm.'
+        : 'Yêu cầu chưa xác định rõ mặt hàng hoặc mục tiêu thu mua. Hãy nêu tên sản phẩm/SKU hoặc yêu cầu kiểm tra tồn kho, nhập hàng định kỳ.';
+      return NextResponse.json({
+        request,
+        finalStatus: 'needs_human',
+        poId: null,
+        poNumber: null,
+        totalAmountVnd: 0,
+        steps: [{
+          stepNumber: 1,
+          actorId: 'forecast',
+          actorLabel: 'Minh (Kho & Dự báo)',
+          targetZoneId: 'forecast',
+          title: 'Cần làm rõ yêu cầu',
+          detail,
+          status: 'blocked',
+        }],
+        modeUsed: 'gemini',
+        geminiModelsUsed: requestClassification.modelUsed
+          ? [requestClassification.modelUsed]
+          : [],
+        geminiTokenUsage: requestClassification.tokenUsage,
+        geminiSuccessfulCalls: 1,
+        demoBanner: null,
+      });
+    }
+
+    intent.requestedSkus =
+      classification.scope === 'specific_items'
+        ? [...new Set(classification.requestedSkus)]
+        : [];
+    if (classification.scope === 'all_needed' && !intent.departmentExplicit) {
+      intent.departmentCode = classification.departmentCode;
+    }
+    intent.recognized = true;
+  }
+
+  if (intent.requestedSkus.length > 0) {
+    const knownSkus = new Set(snap.products.map((product) => product.sku));
+    const hasUnknownSku = intent.requestedSkus.some((sku) => !knownSkus.has(sku));
+    const requestedProducts = snap.products.filter((product) =>
+      intent.requestedSkus.includes(product.sku)
+    );
+    const selectedDepartmentCodes = new Set(
+      requestedProducts
+        .map(
+          (product) =>
+            snap.departments.find((department) => department.id === product.departmentId)?.code
+        )
+        .filter((code): code is 'DEPT-OPS' | 'DEPT-MKT' => Boolean(code))
+    );
+    const selectedDepartmentCode =
+      selectedDepartmentCodes.size === 1 ? [...selectedDepartmentCodes][0] : null;
+    const departmentMismatch =
+      intent.departmentExplicit &&
+      selectedDepartmentCode !== null &&
+      selectedDepartmentCode !== parsedDepartmentCode;
+
+    if (
+      hasUnknownSku ||
+      selectedDepartmentCode === null ||
+      departmentMismatch ||
+      selectedDepartmentCodes.size > 1
+    ) {
+      const detail = hasUnknownSku
+        ? 'Yêu cầu nhắc đến mặt hàng ngoài danh mục; hãy kiểm tra tên hoặc SKU trước khi chạy.'
+        : selectedDepartmentCodes.size > 1
+          ? 'Một đơn chỉ dùng ngân sách của một phòng ban. Hãy tách yêu cầu theo từng phòng ban.'
+          : departmentMismatch
+            ? 'Mặt hàng được nêu không thuộc phòng ban yêu cầu; chưa chạy đề xuất để tránh dùng sai ngân sách.'
+            : 'Không xác định được phòng ban phụ trách mặt hàng; chưa tạo đề xuất.';
+      const geminiModelsUsed = requestClassification?.modelUsed
+        ? [requestClassification.modelUsed]
+        : [];
+      return NextResponse.json({
+        request,
+        finalStatus: 'needs_human',
+        poId: null,
+        poNumber: null,
+        totalAmountVnd: 0,
+        steps: [{
+          stepNumber: 1,
+          actorId: 'forecast',
+          actorLabel: 'Minh (Kho & Dự báo)',
+          targetZoneId: 'forecast',
+          title: 'Phòng ban hoặc mặt hàng không khớp',
+          detail,
+          status: 'blocked',
+        }],
+        modeUsed: requestClassification?.modelUsed ? 'gemini' : 'demo',
+        geminiModelsUsed,
+        geminiTokenUsage: requestClassification?.tokenUsage ?? 0,
+        geminiSuccessfulCalls: requestClassification?.ok ? 1 : 0,
+        demoBanner: null,
+      });
+    }
+
+    intent.departmentCode = selectedDepartmentCode;
+  }
+
+  if (!intent.recognized) {
+    return NextResponse.json({
+      request,
+      finalStatus: 'needs_human',
+      poId: null,
+      poNumber: null,
+      totalAmountVnd: 0,
+      steps: [{
+        stepNumber: 1,
+        actorId: 'forecast',
+        actorLabel: 'Minh (Kho & Dự báo)',
+        targetZoneId: 'forecast',
+        title: 'Cần làm rõ yêu cầu',
+        detail:
+          'Chưa nhận diện được yêu cầu thu mua. Hãy nêu tên sản phẩm/SKU hoặc yêu cầu kiểm tra tồn kho, nhập hàng định kỳ.',
+        status: 'blocked',
+      }],
+      modeUsed: 'demo',
+      geminiModelsUsed: [],
+      geminiTokenUsage: 0,
+      geminiSuccessfulCalls: 0,
+      demoBanner: null,
+    });
+  }
+
   const orch = await runProcurementOrchestrator(
     {
       scenario: intent.scenario,
       requestedSkus: intent.requestedSkus,
       departmentCode: intent.departmentCode,
       mode: process.env.GEMINI_API_KEY?.trim() ? 'gemini' : 'demo',
-      untrustedSupplierNote: request,
+      userRequest: request,
     },
     snap
   );
+  const geminiModelsUsed = [
+    ...new Set(
+      [
+        requestClassification?.modelUsed,
+        ...orch.runs.map((run) => run.modelUsed),
+      ].filter((model): model is string => Boolean(model))
+    ),
+  ];
+  const geminiTokenUsage =
+    (requestClassification?.tokenUsage ?? 0) +
+    orch.runs.reduce((total, run) => total + run.tokenUsage, 0);
+  const geminiSuccessfulCalls =
+    (requestClassification?.ok ? 1 : 0) +
+    orch.runs.filter((run) => Boolean(run.modelUsed)).length;
 
   if (!orch.draftPO) {
     const steps: AutoPilotStep[] = [
@@ -188,6 +368,11 @@ async function startWorkflow(request: string, requestId: string) {
       poId: null,
       poNumber: null,
       totalAmountVnd: 0,
+      modeUsed: orch.modeUsed,
+      geminiModelsUsed,
+      geminiTokenUsage,
+      geminiSuccessfulCalls,
+      demoBanner: orch.demoBanner,
       steps,
       needsHumanItems: orch.needsHumanItems.map((item) => ({
         sku: item.sku,
@@ -247,6 +432,10 @@ async function startWorkflow(request: string, requestId: string) {
       poNumber: null,
       totalAmountVnd: draftPO.totalAmountVnd,
       budgetSummary,
+      modeUsed: orch.modeUsed,
+      geminiModelsUsed,
+      geminiTokenUsage,
+      geminiSuccessfulCalls,
       needsHumanItems: orch.needsHumanItems.map((item) => ({
         sku: item.sku,
         productName: item.productName,
@@ -322,6 +511,10 @@ async function startWorkflow(request: string, requestId: string) {
     totalAmountVnd: created.po.totalAmountVnd,
     steps,
     budgetSummary,
+    modeUsed: orch.modeUsed,
+    geminiModelsUsed,
+    geminiTokenUsage,
+    geminiSuccessfulCalls,
     demoBanner: orch.demoBanner,
   });
 }

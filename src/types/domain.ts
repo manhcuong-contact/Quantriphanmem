@@ -310,6 +310,7 @@ export interface AgentRun {
   inputSummary: string;
   outputJson: Record<string, unknown>;
   reasoning: string;
+  modelUsed?: string | null;
   confidence: number;
   skillsUsed: { skillName: string; version: string; loadedAt: string }[];
   tokenUsage: number;

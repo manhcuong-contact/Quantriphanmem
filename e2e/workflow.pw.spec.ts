@@ -27,6 +27,7 @@ test('runs a sample request and lets the AI director approve and complete the PO
   await expect(page.getByText(/Hoàn tất PO-[^:]+:/)).toBeVisible({
     timeout: 30_000,
   });
+  await expect(page.getByText(/Không gọi Gemini \(chạy Demo\)/)).toBeVisible();
   await expect(page.getByText('Lan Anh (AI Giám đốc)', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /Duyệt & cho Agent tiếp tục/ })).toHaveCount(0);
   await expect(

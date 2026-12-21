@@ -2,18 +2,31 @@ import { GoogleGenAI } from '@google/genai';
 import crypto from 'node:crypto';
 import { z, type ZodType } from 'zod';
 
-const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.1-flash-lite';
+const FLASH_MODEL_PATTERN = /^gemini-[a-z0-9._-]*flash[a-z0-9._-]*$/i;
+
+function assertFlashModel(model: string): string {
+  if (!FLASH_MODEL_PATTERN.test(model)) {
+    throw new Error(
+      `Chỉ hỗ trợ model Gemini Flash. Model "${model}" không hợp lệ; hãy dùng ID có dạng gemini-*-flash*.`
+    );
+  }
+  return model;
+}
 
 function getGeminiFallbackModels(): string[] {
-  return (process.env.GEMINI_FALLBACK_MODELS ?? '')
+  const models = (process.env.GEMINI_FALLBACK_MODELS ?? '')
     .split(',')
     .map((candidate) => candidate.trim())
     .filter((candidate, index, candidates) => candidate && candidates.indexOf(candidate) === index);
+  return models.map(assertFlashModel);
 }
 
 function resolveGeminiModel(configuredModel?: string): string {
   const configured = configuredModel?.trim() || process.env.GEMINI_MODEL?.trim();
-  if (configured && configured.toLowerCase() !== 'auto') return configured;
+  if (configured && configured.toLowerCase() !== 'auto') {
+    return assertFlashModel(configured);
+  }
   return getGeminiFallbackModels()[0] || DEFAULT_GEMINI_MODEL;
 }
 
@@ -24,6 +37,7 @@ export function getConfiguredGeminiModel(): string {
 export interface GeminiCallResult<T> {
   ok: boolean;
   data?: T;
+  modelUsed?: string;
   fromCache: boolean;
   tokenUsage: number;
   errorCode?:
@@ -136,6 +150,7 @@ export async function callGeminiStructured<T>(params: {
       return {
         ok: true,
         data: hit.data as T,
+        modelUsed: model,
         fromCache: true,
         tokenUsage: 0,
       };
@@ -210,6 +225,7 @@ export async function callGeminiStructured<T>(params: {
       return {
         ok: true,
         data: validated.data,
+        modelUsed: model,
         fromCache: false,
         tokenUsage: totalTokens,
       };
@@ -253,6 +269,7 @@ export async function callGeminiStructured<T>(params: {
             return {
               ok: true,
               data: fallbackHit.data as T,
+              modelUsed: model,
               fromCache: true,
               tokenUsage: 0,
             };

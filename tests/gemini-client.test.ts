@@ -21,8 +21,8 @@ const originalEnv = {
 describe('Gemini model fallback', () => {
   beforeEach(() => {
     process.env.GEMINI_API_KEY = 'test-key';
-    process.env.GEMINI_MODEL = 'small-model';
-    process.env.GEMINI_FALLBACK_MODELS = 'large-model';
+    process.env.GEMINI_MODEL = 'gemini-3.1-flash-lite';
+    process.env.GEMINI_FALLBACK_MODELS = 'gemini-3.8-flash';
     generateContentMock.mockReset();
     clearGeminiCache();
   });
@@ -36,7 +36,7 @@ describe('Gemini model fallback', () => {
 
   it('switches to a configured model when the primary model rejects the input context', async () => {
     process.env.GEMINI_MODEL = 'auto';
-    process.env.GEMINI_FALLBACK_MODELS = 'small-model,large-model';
+    process.env.GEMINI_FALLBACK_MODELS = 'gemini-3.1-flash-lite,gemini-3.8-flash';
     generateContentMock
       .mockRejectedValueOnce(
         new Error(
@@ -58,12 +58,27 @@ describe('Gemini model fallback', () => {
     expect(result).toMatchObject({
       ok: true,
       data: { summary: 'ok' },
+      modelUsed: 'gemini-3.8-flash',
       tokenUsage: 12,
     });
     expect(generateContentMock.mock.calls.map(([args]) => args.model)).toEqual([
-      'small-model',
-      'large-model',
+      'gemini-3.1-flash-lite',
+      'gemini-3.8-flash',
     ]);
+  });
+
+  it('rejects non-Flash model IDs before making a Gemini request', async () => {
+    process.env.GEMINI_MODEL = 'gemini-3.1-pro';
+
+    await expect(
+      callGeminiStructured({
+        systemInstruction: 'Summarize.',
+        prompt: 'A request.',
+        schema: z.object({ summary: z.string() }),
+        useCache: false,
+      })
+    ).rejects.toThrow('Chỉ hỗ trợ model Gemini Flash');
+    expect(generateContentMock).not.toHaveBeenCalled();
   });
 
   it('returns a context-limit error when no fallback model is configured', async () => {

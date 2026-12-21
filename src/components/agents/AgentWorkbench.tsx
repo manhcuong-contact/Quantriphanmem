@@ -94,6 +94,16 @@ export default function AgentWorkbench() {
     }
   }
 
+  const geminiModelsUsed = [
+    ...new Set(
+      (result?.runs ?? [])
+        .map((run) => run.modelUsed)
+        .filter((model): model is string => Boolean(model))
+    ),
+  ];
+  const geminiSuccessfulCalls = (result?.runs ?? []).filter((run) => run.modelUsed).length;
+  const geminiTokenUsage = (result?.runs ?? []).reduce((total, run) => total + run.tokenUsage, 0);
+
   return (
     <div className="space-y-6">
       <section className="rounded-2xl border border-border-warm bg-cream-light p-6 shadow-sm">
@@ -212,6 +222,18 @@ export default function AgentWorkbench() {
 
       {result && (
         <div className="space-y-6">
+          <div
+            role="status"
+            className="rounded-xl border border-border-warm bg-white px-4 py-3 text-sm text-espresso-soft"
+          >
+            {geminiModelsUsed.length > 0
+              ? `Gemini Flash (${geminiModelsUsed.join(', ')}) đã trả lời ${geminiSuccessfulCalls} bước · ${geminiTokenUsage} token.`
+              : result.demoBanner
+                ? 'Gemini đã được gọi nhưng không có phản hồi dùng được; luồng đã chuyển sang chế độ Demo.'
+                : result.modeUsed === 'gemini'
+                  ? 'Đã chọn Gemini Live nhưng không có bước nào nhận được phản hồi Gemini thành công.'
+                  : 'Không có bước nào gọi Gemini; kết quả chạy ở chế độ Demo.'}
+          </div>
           {result.demoBanner && (
             <div className="rounded-xl border border-caramel/40 bg-caramel/10 px-4 py-3 text-sm font-medium text-espresso">
               <span className="mr-2 inline-block rounded bg-caramel px-2 py-0.5 text-xs font-bold text-white">

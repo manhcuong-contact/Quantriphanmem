@@ -44,9 +44,8 @@ npm install
 
 # 2. Tạo file biến môi trường (không commit file này)
 cp .env.example .env.local
-# Điền GEMINI_API_KEY để bật Gemini; GEMINI_MODEL=auto chọn model đầu tiên trong
-# GEMINI_FALLBACK_MODELS, các model tiếp theo là dự phòng khi prompt vượt context.
-# Gemini API không nhận model ID chung "auto"; đây là cơ chế chọn model phía ứng dụng.
+# Điền GEMINI_API_KEY để bật Gemini Flash; mặc định dùng gemini-3.1-flash-lite.
+# GEMINI_MODEL và GEMINI_FALLBACK_MODELS chỉ chấp nhận model ID Gemini Flash.
 # Model dự phòng không khắc phục được quota cấp project hoặc lỗi 429.
 # Khởi động lại server sau khi đổi biến môi trường.
 

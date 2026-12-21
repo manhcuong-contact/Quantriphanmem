@@ -182,6 +182,18 @@ describe('Giai đoạn 3: Bộ điều phối Orchestrator theo máy trạng th�
     expect(resNew.draftPO).toBeNull();
   });
 
+  it('all_needed checks every product in the requested department, not a fixed sample subset', async () => {
+    const marketing = seed.departments.find((department) => department.code === 'DEPT-MKT')!;
+    const result = await runProcurementOrchestrator(
+      { scenario: 'all_needed', mode: 'demo', departmentCode: 'DEPT-MKT' },
+      seed
+    );
+
+    expect(new Set(result.forecastResults.map((item) => item.sku))).toEqual(
+      new Set(seed.products.filter((product) => product.departmentId === marketing.id).map((product) => product.sku))
+    );
+  });
+
   it('hỗ trợ phục hồi và chạy tiếp từ bước bị lỗi', async () => {
     const failed = await runProcurementOrchestrator(
       {
