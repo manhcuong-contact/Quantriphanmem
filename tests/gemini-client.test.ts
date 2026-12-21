@@ -85,4 +85,27 @@ describe('Gemini model fallback', () => {
     });
     expect(generateContentMock).toHaveBeenCalledTimes(1);
   });
+
+  it('sends the Zod output shape to Gemini as a constrained JSON response schema', async () => {
+    generateContentMock.mockResolvedValueOnce({
+      text: '{"summary":"structured"}',
+      usageMetadata: { totalTokenCount: 6 },
+    });
+
+    await callGeminiStructured({
+      systemInstruction: 'Summarize.',
+      prompt: 'Summarize this request.',
+      schema: z.object({ summary: z.string() }),
+      useCache: false,
+    });
+
+    expect(generateContentMock.mock.calls[0][0].config).toMatchObject({
+      responseMimeType: 'application/json',
+      responseJsonSchema: {
+        type: 'object',
+        properties: { summary: { type: 'string' } },
+        required: ['summary'],
+      },
+    });
+  });
 });

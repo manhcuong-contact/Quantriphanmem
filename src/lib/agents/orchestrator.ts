@@ -248,7 +248,7 @@ export async function runProcurementOrchestrator(
     : null;
   const fallbackToDemo = (reason: string) => {
     modeUsed = 'demo';
-    demoBanner = `Dữ liệu mẫu (Tự động chuyển Demo do Gemini: ${reason})`;
+    demoBanner = `Dữ liệu mẫu (Gemini không hoàn tất phần diễn giải: ${reason})`;
   };
 
   if (startIdx <= 0) {

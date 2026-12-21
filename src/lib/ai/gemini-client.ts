@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import crypto from 'node:crypto';
-import type { ZodType } from 'zod';
+import { z, type ZodType } from 'zod';
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
@@ -33,16 +33,22 @@ export interface GeminiCallResult<T> {
     | 'INVALID_SCHEMA'
     | 'API_ERROR';
   errorMessage?: string;
-  needsHuman?: boolean;
 }
 
 const responseCache = new Map<string, { data: unknown; tokenUsage: number; cachedAt: number }>();
 const CACHE_TTL_MS = 10 * 60 * 1000;
 
-function makeCacheKey(model: string, systemInstruction: string, prompt: string): string {
+function makeCacheKey(
+  model: string,
+  systemInstruction: string,
+  prompt: string,
+  responseJsonSchema: unknown
+): string {
   return crypto
     .createHash('sha256')
-    .update(`${model}\n---\n${systemInstruction}\n---\n${prompt}`)
+    .update(
+      `${model}\n---\n${systemInstruction}\n---\n${prompt}\n---\n${JSON.stringify(responseJsonSchema)}`
+    )
     .digest('hex');
 }
 
@@ -115,8 +121,14 @@ export async function callGeminiStructured<T>(params: {
   const models = [primaryModel, ...fallbackModels];
   let modelIndex = 0;
   let model = models[modelIndex];
+  const responseJsonSchema = z.toJSONSchema(params.schema, { target: 'draft-7' });
   const useCache = params.useCache ?? true;
-  let cacheKey = makeCacheKey(model, params.systemInstruction, params.prompt);
+  let cacheKey = makeCacheKey(
+    model,
+    params.systemInstruction,
+    params.prompt,
+    responseJsonSchema
+  );
 
   if (useCache) {
     const hit = responseCache.get(cacheKey);
@@ -144,6 +156,7 @@ export async function callGeminiStructured<T>(params: {
         config: {
           systemInstruction: params.systemInstruction,
           responseMimeType: 'application/json',
+          responseJsonSchema,
           temperature: 0.2,
         },
       });
@@ -165,8 +178,7 @@ export async function callGeminiStructured<T>(params: {
           fromCache: false,
           tokenUsage: totalTokens,
           errorCode: 'INVALID_SCHEMA',
-          needsHuman: true,
-          errorMessage: 'AI trả về JSON không hợp lệ sau 1 lần thử lại. Chuyển người xử lý.',
+          errorMessage: 'Gemini trả về JSON không hợp lệ sau một lần thử lại.',
         };
       }
 
@@ -183,8 +195,7 @@ export async function callGeminiStructured<T>(params: {
           fromCache: false,
           tokenUsage: totalTokens,
           errorCode: 'INVALID_SCHEMA',
-          needsHuman: true,
-          errorMessage: 'AI trả về JSON sai cấu trúc quy định sau 1 lần thử lại. Chuyển người xử lý.',
+          errorMessage: 'Gemini trả về JSON không đúng cấu trúc sau một lần thử lại.',
         };
       }
 
@@ -231,7 +242,12 @@ export async function callGeminiStructured<T>(params: {
         if (modelIndex + 1 < models.length) {
           modelIndex++;
           model = models[modelIndex];
-          cacheKey = makeCacheKey(model, params.systemInstruction, params.prompt);
+          cacheKey = makeCacheKey(
+            model,
+            params.systemInstruction,
+            params.prompt,
+            responseJsonSchema
+          );
           const fallbackHit = useCache ? responseCache.get(cacheKey) : undefined;
           if (fallbackHit && Date.now() - fallbackHit.cachedAt < CACHE_TTL_MS) {
             return {

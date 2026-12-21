@@ -63,7 +63,7 @@ function createInitialSteps(poNumber: string, totalAmountVnd: number): AutoPilot
       actorId: 'po_negotiation',
       actorLabel: 'Hải (Đặt hàng PO)',
       targetZoneId: 'auditor',
-      title: `Lập đơn ${poNumber}`,
+      title: `Lập đề xuất ${poNumber}`,
       detail: `Agent đã tạo đề xuất trị giá ${formatVND(totalAmountVnd)}.`,
       status: 'completed',
     },
@@ -197,26 +197,8 @@ async function startWorkflow(request: string, requestId: string) {
     });
   }
 
-  const buyer = getSystemUser(snap.users, 'buyer');
-  const created = store.createOrder(buyer, {
-    departmentId: orch.draftPO.departmentId,
-    supplierId: orch.draftPO.supplierId,
-    budgetMonth: orch.draftPO.budgetMonth,
-    expectedDeliveryDate: orch.draftPO.expectedDeliveryDate,
-    idempotencyKey: `autopilot-${requestId}`,
-    isAiGenerated: true,
-    notes: `Yêu cầu: ${request}`,
-    submitForApproval: true,
-    items: orch.draftPO.items.map((item) => ({
-      productId: item.productId,
-      qtyOrdered: item.qtyOrdered,
-      unitPriceVnd: item.unitPriceVnd,
-      notes: item.note,
-    })),
-    agentRuns: orch.runs,
-  });
-
-  const steps = createInitialSteps(created.po.poNumber, created.po.totalAmountVnd);
+  const draftPO = orch.draftPO;
+  const steps = createInitialSteps(draftPO.poNumber, draftPO.totalAmountVnd);
   const forecastRun = orch.runs.find((run) => run.agentName === 'forecast');
   const sourcingRun = orch.runs.find((run) => run.agentName === 'sourcing');
   const poRun = [...orch.runs].reverse().find((run) => run.agentName === 'po_negotiation');
@@ -225,6 +207,75 @@ async function startWorkflow(request: string, requestId: string) {
   if (sourcingRun) steps[1].detail = sourcingRun.reasoning;
   if (poRun) steps[2].detail = poRun.reasoning;
   if (auditorRun) steps[3].detail = auditorRun.reasoning;
+
+  const budget = snap.budgets.find(
+    (candidate) =>
+      candidate.departmentId === draftPO.departmentId &&
+      candidate.fiscalMonth === draftPO.budgetMonth
+  );
+  if (!budget) {
+    throw new Error(
+      `Không tìm thấy ngân sách cho đề xuất của phòng ${draftPO.departmentName}.`
+    );
+  }
+  const budgetCheck = checkBudgetForAmount(budget, draftPO.totalAmountVnd);
+  const budgetSummary = {
+    allocatedVnd: budget.allocatedVnd,
+    reservedVnd: budget.reservedVnd,
+    spentVnd: budget.spentVnd,
+    availableVnd: budgetCheck.availableVnd,
+    requestedVnd: draftPO.totalAmountVnd,
+    passed: budgetCheck.passed,
+    shortfallVnd: budgetCheck.shortfallVnd,
+  };
+
+  if (!budgetCheck.passed || orch.finalPOStatus !== 'pending_approval') {
+    const reason = !budgetCheck.passed
+      ? budgetCheck.message
+      : auditorRun?.reasoning ?? 'Đề xuất cần xử lý ngoại lệ trước khi tạo đơn.';
+    steps[3] = {
+      ...steps[3],
+      title: 'Dừng để xử lý ngân sách',
+      detail: reason,
+      status: 'blocked',
+    };
+    return NextResponse.json({
+      request,
+      scenario: intent.scenario,
+      finalStatus: 'needs_human',
+      poId: null,
+      poNumber: null,
+      totalAmountVnd: draftPO.totalAmountVnd,
+      budgetSummary,
+      needsHumanItems: orch.needsHumanItems.map((item) => ({
+        sku: item.sku,
+        productName: item.productName,
+        reason: item.reason,
+      })),
+      steps,
+      demoBanner: orch.demoBanner,
+    });
+  }
+
+  const buyer = getSystemUser(snap.users, 'buyer');
+  const created = store.createOrder(buyer, {
+    departmentId: draftPO.departmentId,
+    supplierId: draftPO.supplierId,
+    budgetMonth: draftPO.budgetMonth,
+    expectedDeliveryDate: draftPO.expectedDeliveryDate,
+    idempotencyKey: `autopilot-${requestId}`,
+    isAiGenerated: true,
+    notes: `Yêu cầu: ${request}`,
+    submitForApproval: true,
+    items: draftPO.items.map((item) => ({
+      productId: item.productId,
+      qtyOrdered: item.qtyOrdered,
+      unitPriceVnd: item.unitPriceVnd,
+      notes: item.note,
+    })),
+    agentRuns: orch.runs,
+  });
+  steps[2].title = `Lập đề xuất ${created.po.poNumber}`;
 
   let finalStatus = created.po.status;
   if (
@@ -270,6 +321,7 @@ async function startWorkflow(request: string, requestId: string) {
     poNumber: created.po.poNumber,
     totalAmountVnd: created.po.totalAmountVnd,
     steps,
+    budgetSummary,
     demoBanner: orch.demoBanner,
   });
 }
