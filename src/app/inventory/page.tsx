@@ -10,7 +10,7 @@ async function InventoryContent() {
   const user = await getCurrentUser();
   if (!user) redirect('/login?next=/inventory');
 
-  if (!hasPermission(user.role, 'view_inventory') && user.role !== 'admin') {
+  if (!hasPermission(user.role, 'view_inventory')) {
     return (
       <div className="rounded-2xl border border-brick-red/30 bg-cream-light p-6 text-sm text-brick-red">
         Vai trò của bạn không có quyền xem chi tiết kho hàng.

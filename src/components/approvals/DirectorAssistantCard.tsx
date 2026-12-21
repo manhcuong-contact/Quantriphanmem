@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { DirectorBriefingResult } from '@/lib/agents/director-assistant';
+import { hasPermission } from '@/lib/auth/permissions';
 import type { UserRole } from '@/types/domain';
 
 export default function DirectorAssistantCard({
@@ -11,7 +12,7 @@ export default function DirectorAssistantCard({
   orders: { id: string; poNumber: string }[];
   userRole: UserRole;
 }) {
-  const canUse = userRole === 'director' || userRole === 'admin';
+  const canUse = hasPermission(userRole, 'use_director_assistant');
   const [poId, setPoId] = useState(orders[0]?.id ?? '');
   const [question, setQuestion] = useState('Tóm tắt rủi ro, ngân sách và phương án thay thế của đơn này.');
   const [mode, setMode] = useState<'demo' | 'gemini'>('demo');

@@ -25,6 +25,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   accountant: 'Kế toán',
   director: 'Giám đốc',
   admin: 'Quản trị',
+  operator: 'Điều phối vận hành',
 };
 
 export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
@@ -75,6 +76,23 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'view_skills',
     'view_skill_history',
     'reset_demo_data',
+    'use_director_assistant',
+  ],
+  operator: [
+    'view_inventory',
+    'adjust_inventory',
+    'receive_goods',
+    'run_agents',
+    'create_edit_po',
+    'submit_po',
+    'view_orders',
+    'view_budgets',
+    'manage_budgets',
+    'manage_invoices',
+    'record_payments',
+    'view_audit',
+    'view_skills',
+    'view_skill_history',
     'use_director_assistant',
   ],
 };

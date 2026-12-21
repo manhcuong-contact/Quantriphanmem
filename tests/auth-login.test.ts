@@ -78,7 +78,7 @@ describe('production operator login', () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
-      user: { email: operatorEmail, role: 'buyer' },
+      user: { email: operatorEmail, role: 'operator' },
     });
     expect(authMock.signInWithPassword).toHaveBeenCalledWith({
       email: operatorEmail,

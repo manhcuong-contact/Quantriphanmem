@@ -5,13 +5,14 @@ import { addDaysVN } from '@/lib/timezone';
 describe('Giai đoạn 1: Toàn vẹn dữ liệu mẫu MC Coffe', () => {
   const seed = buildSeedDataset(new Date('2026-12-15T03:00:00Z')); // 10:00 Asia/Ho_Chi_Minh
 
-  it('có đủ 2 phòng ban, 5 vai trò người dùng, 6 cửa hàng, 6 nhà cung cấp, 20 mặt hàng', () => {
+  it('có đủ 2 phòng ban, 6 vai trò người dùng, 6 cửa hàng, 6 nhà cung cấp, 20 mặt hàng', () => {
     expect(seed.departments).toHaveLength(2);
     expect(seed.users.map((u) => u.role).sort()).toEqual([
       'accountant',
       'admin',
       'buyer',
       'director',
+      'operator',
       'warehouse',
     ]);
     expect(seed.stores).toHaveLength(6);

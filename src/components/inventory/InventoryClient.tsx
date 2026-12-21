@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { hasPermission } from '@/lib/auth/permissions';
 import type {
   InventoryItem,
   Product,
@@ -35,7 +36,7 @@ export default function InventoryClient({
   userRole: UserRole;
 }) {
   const router = useRouter();
-  const canIssue = userRole === 'warehouse' || userRole === 'admin';
+  const canIssue = hasPermission(userRole, 'adjust_inventory');
   const [selectedProductId, setSelectedProductId] = useState(products[3]?.id ?? products[0]?.id ?? '');
   const [selectedStoreId, setSelectedStoreId] = useState(stores[0]?.id ?? '');
   const [qtyToIssue, setQtyToIssue] = useState(2);

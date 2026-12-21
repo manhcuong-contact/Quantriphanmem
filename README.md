@@ -71,11 +71,11 @@ npm run dev
 3. Trong **Authentication → Users**, tạo một tài khoản điều hành đã xác minh email; tắt đăng ký công khai. Đặt `AUTH_OPERATOR_EMAIL` bằng đúng email tài khoản đó.
 4. Với local persistent auth, điền `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` và `AUTH_OPERATOR_EMAIL` trong `.env.local`; đặt `ERP_STORAGE_MODE=supabase`.
 5. Trên Vercel, thêm các biến trên cho môi trường cần triển khai và đặt `ERP_STORAGE_MODE=supabase`. Production yêu cầu Supabase Auth và chỉ chấp nhận `AUTH_OPERATOR_EMAIL`; mật khẩu Supabase Auth không lưu trong mã nguồn. Không dùng `AUTH_SESSION_SECRET` hoặc giá trị Playwright làm secret production.
-6. Redeploy và kiểm tra đăng nhập, tạo yêu cầu, duyệt đơn, tải lại trang rồi xác nhận dữ liệu vẫn còn. Gemini là tùy chọn; không cần Gemini API key để lưu dữ liệu.
+6. Redeploy và kiểm tra đăng nhập, tạo yêu cầu, xác nhận AI Giám đốc tự duyệt đơn đạt điều kiện, tải lại trang rồi xác nhận dữ liệu vẫn còn. Gemini là tùy chọn; không cần Gemini API key để lưu dữ liệu.
 
 Trong `development`, khi không có cấu hình Supabase, ứng dụng vẫn hỗ trợ bộ nhớ tạm và đăng nhập demo để chạy thử; dữ liệu đó không bền vững. Production bắt buộc cấu hình Supabase và không được dùng `ERP_STORAGE_MODE=memory`. Nếu hai thao tác ghi cùng lúc, yêu cầu cập nhật cũ nhận HTTP `409`; tải lại dữ liệu rồi thử lại.
 
-**Chế độ production:** đăng nhập dùng Supabase Auth email/mật khẩu và chỉ một email trong `AUTH_OPERATOR_EMAIL` được ánh xạ thành tài khoản Giám đốc. `NEXT_PUBLIC_DEMO_MODE` chỉ bật đăng nhập nhanh cho development/E2E; nó không bật đăng nhập mật khẩu rỗng trong production. Các Agent mô phỏng những vai trò còn lại, không cần đăng nhập riêng.
+**Chế độ production:** đăng nhập dùng Supabase Auth email/mật khẩu và chỉ một email trong `AUTH_OPERATOR_EMAIL` được ánh xạ thành vai trò Điều phối vận hành. Vai trò này có thể chạy quy trình, quản lý ngân sách, xem kiểm toán và sử dụng các màn hình vận hành, nhưng không thể tự duyệt PO hoặc đặt lại dữ liệu demo. Lan Anh vẫn là Giám đốc AI. `NEXT_PUBLIC_DEMO_MODE` chỉ bật đăng nhập nhanh cho development/E2E; nó không bật đăng nhập mật khẩu rỗng trong production. Các Agent mô phỏng những vai trò còn lại, không cần đăng nhập riêng.
 
 ## 4. Đăng nhập demo
 

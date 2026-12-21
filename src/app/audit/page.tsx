@@ -12,7 +12,7 @@ async function AuditContent() {
   if (!hasPermission(user.role, 'view_audit')) {
     return (
       <div className="rounded-2xl border border-brick-red/30 bg-cream-light p-6 text-sm text-brick-red">
-        Chỉ Kế toán, Giám đốc hoặc Quản trị mới có quyền xem nhật ký kiểm toán.
+        Kế toán, Giám đốc, Quản trị và Điều phối vận hành mới có quyền xem nhật ký kiểm toán.
       </div>
     );
   }
@@ -24,6 +24,7 @@ async function AuditContent() {
       userMap: new Map(store.getSnapshot().users.map((u) => [u.id, u.fullName])),
     };
   });
+  userMap.set(user.id, user.fullName);
 
   return (
     <div className="space-y-6">

@@ -13,13 +13,11 @@ export function getAllowedOperator(
   }
 
   const seed = buildSeedDataset(new Date('2026-12-15T03:00:00Z'));
-  const operator = seed.users.find((user) => user.role === 'buyer' && user.isActive);
+  const operator = seed.users.find((user) => user.role === 'operator' && user.isActive);
   return operator
     ? {
         ...operator,
         email: normalizedAllowedEmail,
-        fullName: 'Điều phối vận hành',
-        avatarName: 'Điều phối MC Operations',
       }
     : null;
 }

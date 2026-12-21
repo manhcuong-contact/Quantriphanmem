@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { hasPermission } from '@/lib/auth/permissions';
 import type { ThreeWayMatchResult } from '@/lib/procurement/three-way-match';
 import type {
   GoodsReceipt,
@@ -43,8 +44,8 @@ export default function ReceivingClient({
   referenceDate: string;
 }) {
   const router = useRouter();
-  const canReceive = userRole === 'warehouse' || userRole === 'admin';
-  const canFinance = userRole === 'accountant' || userRole === 'admin';
+  const canReceive = hasPermission(userRole, 'receive_goods');
+  const canFinance = hasPermission(userRole, 'manage_invoices');
 
   const receivableOrders = orders.filter((o) =>
     ['approved', 'sent', 'partially_received'].includes(o.status)

@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { hasPermission } from '@/lib/auth/permissions';
 import type { POItem, POStatus, UserRole } from '@/types/domain';
 
 export default function OrderDetailActions({
@@ -31,11 +32,11 @@ export default function OrderDetailActions({
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
 
   const canEdit =
-    (currentUserRole === 'buyer' || currentUserRole === 'admin') &&
+    hasPermission(currentUserRole, 'create_edit_po') &&
     ['draft', 'needs_revision', 'needs_human', 'pending_approval', 'approved'].includes(status);
 
   const canApprove =
-    (currentUserRole === 'director' || currentUserRole === 'admin') &&
+    hasPermission(currentUserRole, 'approve_reject_po') &&
     ['pending_approval', 'needs_human'].includes(status);
 
   const isSelfCreator = createdBy === currentUserId;

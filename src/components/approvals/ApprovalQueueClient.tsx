@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { hasPermission } from '@/lib/auth/permissions';
 import type { OrderWithDetails } from '@/lib/store/erp-store';
 import type { Budget, UserRole } from '@/types/domain';
 
@@ -33,7 +34,7 @@ export default function ApprovalQueueClient({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const canActAsDirector = currentUserRole === 'director' || currentUserRole === 'admin';
+  const canActAsDirector = hasPermission(currentUserRole, 'approve_reject_po');
 
   async function handleAction(poId: string, decision: 'approved' | 'rejected' | 'needs_revision') {
     setBusyId(poId);

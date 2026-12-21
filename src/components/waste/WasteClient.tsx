@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { hasPermission } from '@/lib/auth/permissions';
 import type { BatchExpiryAlert } from '@/lib/procurement/fefo';
 import type { Product, UserRole, WasteLog, WasteReason } from '@/types/domain';
 
@@ -25,7 +26,7 @@ export default function WasteClient({
   userRole: UserRole;
 }) {
   const router = useRouter();
-  const canAdjust = userRole === 'warehouse' || userRole === 'admin';
+  const canAdjust = hasPermission(userRole, 'adjust_inventory');
   const prodMap = new Map(products.map((p) => [p.id, p]));
 
   const [productId, setProductId] = useState(alerts[0]?.productId ?? products[3]?.id ?? '');

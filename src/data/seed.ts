@@ -82,12 +82,13 @@ export function buildSeedDataset(referenceDateObj: Date = new Date()): SeedDatas
     },
   ];
 
-  // 2. 5 Tài khoản demo theo 5 vai trò
+  // 2. Tài khoản demo cho các vai trò nghiệp vụ và điều phối
   const USER_WH = uid('2000', 1);
   const USER_BUYER = uid('2000', 2);
   const USER_ACC = uid('2000', 3);
   const USER_DIR = uid('2000', 4);
   const USER_ADMIN = uid('2000', 5);
+  const USER_OPERATOR = uid('2000', 6);
   const users: User[] = [
     {
       id: USER_WH,
@@ -132,6 +133,15 @@ export function buildSeedDataset(referenceDateObj: Date = new Date()): SeedDatas
       role: 'admin',
       departmentId: null,
       avatarName: 'Tuấn - Quản trị hệ thống',
+      isActive: true,
+    },
+    {
+      id: USER_OPERATOR,
+      email: 'giamdoc@suongmaicoffee.vn',
+      fullName: 'Điều phối vận hành',
+      role: 'operator',
+      departmentId: null,
+      avatarName: 'Điều phối MC Operations',
       isActive: true,
     },
   ];

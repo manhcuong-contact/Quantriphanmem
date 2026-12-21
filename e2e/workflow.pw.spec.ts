@@ -32,4 +32,19 @@ test('runs a sample request and lets the AI director approve and complete the PO
   await expect(
     page.getByRole('button', { name: /Hoa Kiểm soát ngân sách ✓ Hoàn tất/ })
   ).toBeVisible();
+
+  await page.goto('/audit');
+  await expect(
+    page.getByRole('heading', { name: 'Nhật ký Kiểm toán (Append-only Audit Logs)' })
+  ).toBeVisible();
+
+  await page.goto('/budgets');
+  await expect(page.getByRole('spinbutton', { name: /Điều chỉnh phân bổ/ }).first()).toBeVisible();
+
+  await page.goto('/approvals');
+  await expect(page.getByText('Bạn đang đăng nhập với quyền không phải Giám đốc')).toBeVisible();
+  const approvalButtons = page.getByRole('button', { name: 'Duyệt đơn' });
+  if ((await approvalButtons.count()) > 0) {
+    await expect(approvalButtons.first()).toBeDisabled();
+  }
 });

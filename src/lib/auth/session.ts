@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { buildSeedDataset } from '@/data/seed';
 import { DEMO_OPERATOR_EMAIL, getAllowedOperator } from '@/lib/auth/operator';
 import { isDemoLoginEnabled } from '@/lib/auth/mode';
+import { UserRoleSchema } from '@/types/domain';
 import {
   createSupabaseServerClient,
   hasSupabaseAuthConfig,
@@ -33,7 +34,7 @@ export class AuthServiceUnavailableError extends Error {
 const SessionPayloadSchema = z.object({
   userId: z.string().min(1),
   email: z.string().email(),
-  role: z.enum(['warehouse', 'buyer', 'accountant', 'director', 'admin']),
+  role: UserRoleSchema,
   fullName: z.string().min(1),
   avatarName: z.string().min(1),
   exp: z.number().int().positive(),

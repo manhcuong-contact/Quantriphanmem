@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { hasPermission } from '@/lib/auth/permissions';
 import type { Budget, UserRole } from '@/types/domain';
 
 function vnd(n: number) {
@@ -22,7 +23,7 @@ export default function BudgetsClient({
   userRole: UserRole;
 }) {
   const router = useRouter();
-  const canManage = userRole === 'accountant' || userRole === 'admin';
+  const canManage = hasPermission(userRole, 'manage_budgets');
   const [inputs, setInputs] = useState<Record<string, number>>(
     Object.fromEntries(budgets.map((b) => [b.id, b.allocatedVnd]))
   );
