@@ -1,6 +1,6 @@
 'use client';
 
-import { Billboard, ContactShadows, Html, OrbitControls, PerformanceMonitor } from '@react-three/drei';
+import { Billboard, ContactShadows, OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -143,14 +143,14 @@ export function buildOfficeRoute(
 
 const STATUS_META: Record<
   OfficeCharacterState['status'],
-  { label: string; icon: string; badgeBg: string }
+  { label: string; badgeBg: string }
 > = {
-  waiting: { label: 'Sẵn sàng', icon: '✦', badgeBg: '#2F5D50' },
-  running: { label: 'Đang xử lý', icon: '⚙', badgeBg: '#B9783F' },
-  transferring: { label: 'Chuyển hồ sơ', icon: '✉', badgeBg: '#2E7D6B' },
-  completed: { label: 'Hoàn tất', icon: '✓', badgeBg: '#2F5D50' },
-  error: { label: 'Cần xử lý', icon: '⚠', badgeBg: '#B44332' },
-  waiting_approval: { label: 'Chờ duyệt', icon: '✍', badgeBg: '#B9783F' },
+  waiting: { label: 'Sẵn sàng', badgeBg: '#2F5D50' },
+  running: { label: 'Đang xử lý', badgeBg: '#B9783F' },
+  transferring: { label: 'Chuyển hồ sơ', badgeBg: '#2E7D6B' },
+  completed: { label: 'Hoàn tất', badgeBg: '#2F5D50' },
+  error: { label: 'Cần xử lý', badgeBg: '#B44332' },
+  waiting_approval: { label: 'Chờ duyệt', badgeBg: '#B9783F' },
 };
 
 const STEAM_SEEDS = Array.from({ length: 6 }, (_, i) => ({
@@ -333,11 +333,23 @@ function PixelCharacter({
   const pathIndexRef = useRef(0);
   const holdAtPathEndRef = useRef(false);
   const targetVec = useMemo(() => new THREE.Vector3(...position), [position]);
+  const meta = status ? STATUS_META[status] : null;
   const texture = useMemo(() => createPixelCharacterTexture(role), [role]);
+  const nameplateTexture = useMemo(
+    () =>
+      isPrimaryAgent && label && meta
+        ? createFloorSignTexture(`${label} · ${meta.label}`, meta.badgeBg)
+        : null,
+    [isPrimaryAgent, label, meta]
+  );
 
   useEffect(() => {
     return () => texture.dispose();
   }, [texture]);
+
+  useEffect(() => {
+    return () => nameplateTexture?.dispose();
+  }, [nameplateTexture]);
 
   useEffect(() => {
     if (!movementPath?.length || !rootRef.current) {
@@ -400,8 +412,6 @@ function PixelCharacter({
     }
   });
 
-  const meta = status ? STATUS_META[status] : null;
-
   return (
     <group ref={rootRef} position={position}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.018, 0]}>
@@ -436,36 +446,22 @@ function PixelCharacter({
             <meshBasicMaterial map={texture} transparent alphaTest={0.2} side={THREE.DoubleSide} />
           </mesh>
         </Billboard>
+        {isPrimaryAgent && label && meta && nameplateTexture && (
+          <Billboard follow lockX={false} lockY={false} lockZ={false}>
+            <mesh
+              position={[0, 1.9, 0]}
+              visible={!isMobile || Boolean(selected)}
+            >
+              <planeGeometry args={[2.15, 0.4]} />
+              <meshBasicMaterial
+                map={nameplateTexture}
+                side={THREE.DoubleSide}
+                toneMapped={false}
+              />
+            </mesh>
+          </Billboard>
+        )}
       </group>
-
-      {isPrimaryAgent && label && meta && (
-        <Html position={[0, 1.9, 0]} center zIndexRange={[10, 0]}>
-          <button
-            type="button"
-            onClick={onSelect}
-            className={`whitespace-nowrap rounded-xl border px-2.5 py-1 text-left shadow-md transition ${
-              isMobile && !selected ? 'pointer-events-none opacity-0' : 'opacity-100'
-            } ${
-              selected
-                ? 'border-[#B9783F] bg-white ring-2 ring-[#B9783F]/30'
-                : 'border-[#D8C8B5] bg-[#FCF8F2] hover:bg-white'
-            }`}
-          >
-            <div className="flex items-center gap-1.5">
-              <span className="inline-block h-2 w-2 rounded-full bg-[#2F5D50]" />
-              <span className="text-xs font-bold text-[#3B2A20]">{label}</span>
-              <span
-                style={{ backgroundColor: meta.badgeBg }}
-                className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-white ${
-                  isMobile ? 'hidden' : ''
-                }`}
-              >
-                {meta.icon} {meta.label}
-              </span>
-            </div>
-          </button>
-        </Html>
-      )}
     </group>
   );
 }
@@ -769,9 +765,11 @@ function OpenOfficePod({
 function ConferenceTable({
   position,
   size,
+  showChairs = true,
 }: {
   position: [number, number, number];
   size: [number, number];
+  showChairs?: boolean;
 }) {
   return (
     <group position={position}>
@@ -787,18 +785,334 @@ function ConferenceTable({
           </mesh>
         ))
       )}
-      {[-1, 1].map((side) =>
-        [-0.65, 0, 0.65].map((offset) => (
+      {showChairs &&
+        [-1, 1].map((side) =>
+          [-0.65, 0, 0.65].map((offset) => (
+            <mesh
+              key={`${side}-${offset}`}
+              position={[offset, 0.34, side * (size[1] / 2 + 0.42)]}
+            >
+              <boxGeometry args={[0.42, 0.62, 0.4]} />
+              <meshStandardMaterial color="#687B76" />
+            </mesh>
+          ))
+        )}
+    </group>
+  );
+}
+
+function SeatedStaff({
+  position,
+  rotation = 0,
+  shirtColor,
+  trousersColor,
+}: {
+  position: [number, number, number];
+  rotation?: number;
+  shirtColor: string;
+  trousersColor: string;
+}) {
+  return (
+    <group position={position} rotation={[0, rotation, 0]}>
+      <mesh position={[0, 0.022, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.32, 16]} />
+        <meshBasicMaterial color="#3B2A20" transparent opacity={0.12} />
+      </mesh>
+      <mesh position={[0, 0.5, -0.06]}>
+        <boxGeometry args={[0.52, 0.1, 0.5]} />
+        <meshStandardMaterial color="#687B76" />
+      </mesh>
+      <mesh position={[0, 0.84, -0.29]}>
+        <boxGeometry args={[0.52, 0.72, 0.09]} />
+        <meshStandardMaterial color="#566762" />
+      </mesh>
+      {[-0.2, 0.2].flatMap((x) =>
+        [-0.23, 0.2].map((z) => (
+          <mesh key={`chair-leg-${x}-${z}`} position={[x, 0.25, z]}>
+            <boxGeometry args={[0.07, 0.5, 0.07]} />
+            <meshStandardMaterial color="#4F5149" />
+          </mesh>
+        ))
+      )}
+      <mesh position={[0, 1.02, 0.02]}>
+        <boxGeometry args={[0.44, 0.54, 0.3]} />
+        <meshStandardMaterial color={shirtColor} flatShading />
+      </mesh>
+      <mesh position={[0, 1.43, 0.08]}>
+        <sphereGeometry args={[0.22, 8, 6]} />
+        <meshStandardMaterial color="#EFC4A1" flatShading />
+      </mesh>
+      <mesh position={[0, 1.57, 0.04]} scale={[1, 0.55, 1]}>
+        <sphereGeometry args={[0.22, 8, 5]} />
+        <meshStandardMaterial color="#3B2318" flatShading />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <group key={`seated-limb-${side}`}>
           <mesh
-            key={`${side}-${offset}`}
-            position={[offset, 0.34, side * (size[1] / 2 + 0.42)]}
+            position={[side * 0.29, 0.98, 0.28]}
+            rotation={[2.0, 0, side * 0.08]}
           >
-            <boxGeometry args={[0.42, 0.62, 0.4]} />
-            <meshStandardMaterial color="#687B76" />
+            <boxGeometry args={[0.13, 0.52, 0.13]} />
+            <meshStandardMaterial color={shirtColor} flatShading />
+          </mesh>
+          <mesh position={[side * 0.29, 0.78, 0.51]}>
+            <sphereGeometry args={[0.085, 6, 5]} />
+            <meshStandardMaterial color="#EFC4A1" flatShading />
+          </mesh>
+          <mesh position={[side * 0.12, 0.64, 0.34]}>
+            <boxGeometry args={[0.16, 0.16, 0.52]} />
+            <meshStandardMaterial color={trousersColor} flatShading />
+          </mesh>
+          <mesh position={[side * 0.12, 0.35, 0.52]}>
+            <boxGeometry args={[0.15, 0.44, 0.15]} />
+            <meshStandardMaterial color={trousersColor} flatShading />
+          </mesh>
+          <mesh position={[side * 0.12, 0.12, 0.65]}>
+            <boxGeometry args={[0.18, 0.12, 0.34]} />
+            <meshStandardMaterial color="#30231C" />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function DiningArea({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.72, 0]}>
+        <boxGeometry args={[2.5, 0.14, 1.15]} />
+        <meshStandardMaterial color="#8A674A" />
+      </mesh>
+      {[-1, 1].flatMap((x) =>
+        [-1, 1].map((z) => (
+          <mesh key={`dining-table-leg-${x}-${z}`} position={[x, 0.36, z * 0.42]}>
+            <boxGeometry args={[0.12, 0.72, 0.12]} />
+            <meshStandardMaterial color="#5F5145" />
+          </mesh>
+        ))
+      )}
+      {[-0.72, 0, 0.72].map((x, index) => (
+        <group key={`meal-${x}`} position={[x, 0.81, 0]}>
+          <mesh>
+            <cylinderGeometry args={[0.19, 0.19, 0.035, 12]} />
+            <meshStandardMaterial color="#F5EBDD" />
+          </mesh>
+          <mesh position={[0, 0.07, 0]}>
+            <sphereGeometry args={[0.12, 8, 6]} />
+            <meshStandardMaterial
+              color={['#D99B62', '#6E9A61', '#C66D4F'][index]}
+              flatShading
+            />
+          </mesh>
+          <mesh position={[0.1, 0.06, 0.04]}>
+            <boxGeometry args={[0.16, 0.08, 0.08]} />
+            <meshStandardMaterial color="#E9C681" flatShading />
+          </mesh>
+        </group>
+      ))}
+      {[-0.98, 0.98].map((x) => (
+        <group key={`lunch-cup-${x}`} position={[x, 0.88, 0.22]}>
+          <mesh>
+            <cylinderGeometry args={[0.09, 0.08, 0.18, 8]} />
+            <meshStandardMaterial color="#D9E7E1" />
+          </mesh>
+          <mesh position={[0, 0.1, 0]}>
+            <cylinderGeometry args={[0.075, 0.075, 0.025, 8]} />
+            <meshStandardMaterial color="#805640" />
+          </mesh>
+        </group>
+      ))}
+      <RoomPlaque
+        position={[0, 2.1, -2.7]}
+        label="PHÒNG ĂN NHÂN VIÊN"
+        accent="#B9783F"
+      />
+      <SeatedStaff
+        position={[-0.72, 0, 0.88]}
+        rotation={Math.PI}
+        shirtColor="#4D7B68"
+        trousersColor="#334640"
+      />
+      <SeatedStaff
+        position={[0.72, 0, 0.88]}
+        rotation={Math.PI}
+        shirtColor="#C27A4A"
+        trousersColor="#4E3A31"
+      />
+      <SeatedStaff
+        position={[0, 0, -0.88]}
+        shirtColor="#5E7184"
+        trousersColor="#34404D"
+      />
+    </group>
+  );
+}
+
+function PresentationBoard({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position} rotation={[0, -Math.PI / 2, 0]}>
+      <mesh position={[0, 1.45, 0]}>
+        <boxGeometry args={[0.12, 1.38, 2.3]} />
+        <meshStandardMaterial color="#5B5147" />
+      </mesh>
+      <mesh position={[0, 1.45, 0.075]}>
+        <boxGeometry args={[0.025, 1.2, 2.1]} />
+        <meshStandardMaterial color="#F5F3E9" />
+      </mesh>
+      <mesh position={[-0.025, 1.65, 0.05]}>
+        <boxGeometry args={[0.015, 0.045, 1.35]} />
+        <meshStandardMaterial color="#3E8D79" />
+      </mesh>
+      <mesh position={[-0.025, 1.42, -0.22]} rotation={[0, 0, -0.24]}>
+        <boxGeometry args={[0.015, 0.04, 0.7]} />
+        <meshStandardMaterial color="#D68A4F" />
+      </mesh>
+      <mesh position={[-0.025, 1.18, 0.32]} rotation={[0, 0, 0.18]}>
+        <boxGeometry args={[0.015, 0.04, 0.62]} />
+        <meshStandardMaterial color="#7089A0" />
+      </mesh>
+      {[-0.8, 0.8].map((z) => (
+        <mesh key={z} position={[0, 0.72, z]}>
+          <boxGeometry args={[0.1, 1.44, 0.1]} />
+          <meshStandardMaterial color="#5B5147" />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function StandingPresenter({
+  position,
+  rotation,
+}: {
+  position: [number, number, number];
+  rotation: number;
+}) {
+  return (
+    <group position={position} rotation={[0, rotation, 0]}>
+      <mesh position={[0, 1.02, 0]}>
+        <boxGeometry args={[0.45, 0.64, 0.3]} />
+        <meshStandardMaterial color="#527A70" flatShading />
+      </mesh>
+      <mesh position={[0, 1.54, 0.02]}>
+        <sphereGeometry args={[0.22, 8, 6]} />
+        <meshStandardMaterial color="#EFC4A1" flatShading />
+      </mesh>
+      <mesh position={[0, 1.68, -0.02]} scale={[1, 0.55, 1]}>
+        <sphereGeometry args={[0.22, 8, 5]} />
+        <meshStandardMaterial color="#302018" flatShading />
+      </mesh>
+      {[-0.13, 0.13].map((x) => (
+        <mesh key={x} position={[x, 0.38, 0]}>
+          <boxGeometry args={[0.15, 0.76, 0.16]} />
+          <meshStandardMaterial color="#38434D" flatShading />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.1, 0.08]}>
+        <boxGeometry args={[0.4, 0.12, 0.3]} />
+        <meshStandardMaterial color="#30231C" />
+      </mesh>
+      <mesh position={[-0.3, 1.08, 0]}>
+        <boxGeometry args={[0.13, 0.58, 0.14]} />
+        <meshStandardMaterial color="#527A70" flatShading />
+      </mesh>
+      <mesh position={[0.32, 1.48, 0.23]} rotation={[0.78, 0, -0.12]}>
+        <boxGeometry args={[0.14, 0.62, 0.15]} />
+        <meshStandardMaterial color="#527A70" flatShading />
+      </mesh>
+      <mesh position={[0.34, 1.73, 0.45]}>
+        <sphereGeometry args={[0.09, 6, 5]} />
+        <meshStandardMaterial color="#EFC4A1" flatShading />
+      </mesh>
+    </group>
+  );
+}
+
+function ArchiveShelf({ position }: { position: [number, number, number] }) {
+  const fileColors = ['#48685D', '#C28550', '#6E8090', '#A55E4E', '#D6B77D', '#6A5948'];
+  return (
+    <group position={position}>
+      <mesh position={[0, 1.05, -0.24]}>
+        <boxGeometry args={[1.65, 2.1, 0.08]} />
+        <meshStandardMaterial color="#806044" />
+      </mesh>
+      {[-0.76, 0.76].map((x) => (
+        <mesh key={`shelf-side-${x}`} position={[x, 1.05, 0]}>
+          <boxGeometry args={[0.1, 2.1, 0.58]} />
+          <meshStandardMaterial color="#654A35" />
+        </mesh>
+      ))}
+      {[0.25, 0.72, 1.19, 1.66, 2.08].map((y) => (
+        <mesh key={`shelf-level-${y}`} position={[0, y, 0]}>
+          <boxGeometry args={[1.65, 0.08, 0.58]} />
+          <meshStandardMaterial color="#A37A55" />
+        </mesh>
+      ))}
+      {[0, 1, 2, 3].flatMap((row) =>
+        fileColors.map((color, index) => (
+          <mesh
+            key={`archive-file-${row}-${index}`}
+            position={[-0.58 + index * 0.23, 0.48 + row * 0.47, 0.04]}
+          >
+            <boxGeometry args={[0.17, 0.34 + (index % 2) * 0.04, 0.32]} />
+            <meshStandardMaterial color={color} flatShading />
           </mesh>
         ))
       )}
     </group>
+  );
+}
+
+function FilingCabinet({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.62, 0]}>
+        <boxGeometry args={[1.12, 1.24, 0.72]} />
+        <meshStandardMaterial color="#7B817D" />
+      </mesh>
+      {[0.25, 0.57, 0.89].map((y) => (
+        <group key={y} position={[0, y, 0.37]}>
+          <mesh>
+            <boxGeometry args={[1.02, 0.27, 0.035]} />
+            <meshStandardMaterial color="#A8B1AC" />
+          </mesh>
+          <mesh position={[0, 0, 0.03]}>
+            <boxGeometry args={[0.16, 0.035, 0.025]} />
+            <meshStandardMaterial color="#45504B" />
+          </mesh>
+        </group>
+      ))}
+      {[0, 1, 2, 3].map((index) => (
+        <mesh key={index} position={[-0.24 + index * 0.14, 1.29 + index * 0.035, 0]}>
+          <boxGeometry args={[0.38, 0.055, 0.3]} />
+          <meshStandardMaterial color={index % 2 ? '#F3EDE2' : '#E5D9C7'} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function RoomPlaque({
+  position,
+  label,
+  accent,
+  rotation = [0, 0, 0],
+}: {
+  position: [number, number, number];
+  label: string;
+  accent: string;
+  rotation?: [number, number, number];
+}) {
+  const texture = useMemo(() => createFloorSignTexture(label, accent), [label, accent]);
+
+  useEffect(() => () => texture.dispose(), [texture]);
+
+  return (
+    <mesh position={position} rotation={rotation}>
+      <planeGeometry args={[2.15, 0.4]} />
+      <meshBasicMaterial map={texture} toneMapped={false} />
+    </mesh>
   );
 }
 
@@ -922,47 +1236,55 @@ function DioramaArchitecture({
         </mesh>
       ))}
 
-      {/* Kho tiếp nhận và kệ FEFO */}
-      <group position={[-9.5, 0, 5.0]}>
-        {[-0.8, 0.8].map((x) => (
-          <group key={x} position={[x, 0, -0.8]}>
-            <mesh position={[0, 1.0, 0]}>
-              <boxGeometry args={[0.22, 2.0, 2.2]} />
-              <meshStandardMaterial color="#5A4336" />
-            </mesh>
-            {[-0.65, 0, 0.65].map((y) => (
-              <mesh key={y} position={[0, y + 0.35, 0]}>
-                <boxGeometry args={[1.8, 0.08, 2.0]} />
-                <meshStandardMaterial color="#A8896D" />
-              </mesh>
-            ))}
-          </group>
+      {/* Phòng hồ sơ cạnh khu tài chính: tủ tài liệu và kệ sách */}
+      <ArchiveShelf position={[-10.45, 0, 3.9]} />
+      <ArchiveShelf position={[-8.25, 0, 3.9]} />
+      <FilingCabinet position={[-10.55, 0, 5.95]} />
+      <FilingCabinet position={[-9.05, 0, 5.95]} />
+      <FilingCabinet position={[-7.55, 0, 5.95]} />
+      <RoomPlaque
+        position={[-9.5, 1.85, 2.9]}
+        label="HỒ SƠ & TÀI LIỆU"
+        accent="#2F5D50"
+      />
+
+      {/* Kệ theo dõi FEFO đặt cạnh bàn dự báo */}
+      <group position={[-6.15, 0, -3.85]}>
+        <mesh position={[0, 0.95, 0]}>
+          <boxGeometry args={[0.95, 1.9, 0.55]} />
+          <meshStandardMaterial color="#806044" />
+        </mesh>
+        {[0.32, 0.82, 1.32, 1.82].map((y) => (
+          <mesh key={y} position={[0, y, 0.3]}>
+            <boxGeometry args={[0.92, 0.07, 0.08]} />
+            <meshStandardMaterial color="#A37A55" />
+          </mesh>
         ))}
-        <group position={[0, 0, 1.0]}>
-          <mesh position={[0, 0.75, 0]}>
-            <boxGeometry args={[1.0, 1.5, 0.65]} />
-            <meshStandardMaterial color="#FCF8F2" />
+        {[-0.27, 0, 0.27].map((x, index) => (
+          <mesh key={x} position={[x, 1.05, 0.2]}>
+            <boxGeometry args={[0.2, 0.54, 0.28]} />
+            <meshStandardMaterial
+              color={index === 0 ? '#F1E9DD' : index === 1 ? '#D8B388' : '#E5D9C7'}
+            />
           </mesh>
-          <mesh position={[0.52, 1.1, 0]}>
-            <boxGeometry args={[0.06, 0.34, 0.55]} />
-            <meshStandardMaterial color={badgeColor} />
-          </mesh>
-          <Html position={[0, 1.72, 0]} center zIndexRange={[8, 0]}>
-            <div
-              style={{ borderColor: badgeColor }}
-              className="whitespace-nowrap rounded-lg border-2 bg-[#FCF8F2] px-2 py-1 text-[11px] font-bold text-[#3B2A20] shadow-md"
-            >
-              <span style={{ color: badgeColor }}>●</span> FEFO:{' '}
-              {shelfAlert.expiredCount > 0
-                ? `${shelfAlert.expiredCount} lô quá hạn`
-                : shelfAlert.soonCount > 0
-                  ? `${shelfAlert.soonCount} lô ≤ 7 ngày`
-                  : 'An toàn'}
-            </div>
-          </Html>
-        </group>
+        ))}
+        <mesh position={[0.48, 1.32, 0.2]}>
+          <boxGeometry args={[0.05, 0.34, 0.05]} />
+          <meshStandardMaterial color={badgeColor} />
+        </mesh>
+        <RoomPlaque
+          position={[0, 2.02, 0.2]}
+          label={`FEFO: ${
+            shelfAlert.expiredCount > 0
+              ? `${shelfAlert.expiredCount} lô quá hạn`
+              : shelfAlert.soonCount > 0
+                ? `${shelfAlert.soonCount} lô ≤ 7 ngày`
+                : 'An toàn'
+          }`}
+          accent={badgeColor}
+        />
       </group>
-      <ConferenceTable position={[-9.6, 0, -5.7]} size={[2.9, 1.45]} />
+      <DiningArea position={[-9.6, 0, -5.7]} />
       <OpenOfficePod position={[-6.0, 0, 0.2]} accent="#2F5D50" />
       <OpenOfficePod position={[6.0, 0, 0.2]} accent="#B9783F" />
 
@@ -995,7 +1317,27 @@ function DioramaArchitecture({
         bars={[90, 75, 42, 88, 66]}
         reducedMotion={reducedMotion}
       />
-      <ConferenceTable position={[3.0, 0, 5.0]} size={[3.4, 1.4]} />
+      <ConferenceTable
+        position={[3.0, 0, 5.0]}
+        size={[3.2, 1.3]}
+        showChairs={false}
+      />
+      {[-0.65, 0, 0.65].map((offset, index) => (
+        <SeatedStaff
+          key={offset}
+          position={[3.0 + offset, 0, 3.93]}
+          shirtColor={['#4D7B68', '#C27A4A', '#5E7184'][index]}
+          trousersColor="#39434A"
+        />
+      ))}
+      <PresentationBoard position={[5.55, 0, 5.0]} />
+      <StandingPresenter position={[5.0, 0, 4.85]} rotation={Math.PI / 2} />
+      <RoomPlaque
+        position={[5.82, 2.35, 5.0]}
+        label="PHÒNG HỌP · KẾ HOẠCH"
+        accent="#2E7D6B"
+        rotation={[0, -Math.PI / 2, 0]}
+      />
       <DeskStation
         position={[9.0, 0, 5.0]}
         screenTitle="MC OPERATIONS"
@@ -1005,11 +1347,11 @@ function DioramaArchitecture({
         reducedMotion={reducedMotion}
       />
       {approvedCount > 0 && (
-        <Html position={[9, 2.0, 5]} center zIndexRange={[8, 0]}>
-          <div className="whitespace-nowrap rounded border-2 border-[#2F5D50] bg-[#FCF8F2] px-2 py-0.5 text-[10px] font-extrabold text-[#2F5D50]">
-            ĐÃ DUYỆT ({approvedCount})
-          </div>
-        </Html>
+        <RoomPlaque
+          position={[9, 2.0, 5]}
+          label={`ĐÃ DUYỆT (${approvedCount})`}
+          accent="#2F5D50"
+        />
       )}
       <group position={[0, 0, 7.85]}>
         <mesh position={[0, 0.68, 0]}>
@@ -1020,11 +1362,11 @@ function DioramaArchitecture({
           <boxGeometry args={[3.0, 0.58, 0.12]} />
           <meshStandardMaterial color="#3B2A20" />
         </mesh>
-        <Html position={[0, 1.25, 0]} center zIndexRange={[8, 0]}>
-          <div className="whitespace-nowrap rounded-lg bg-[#FCF8F2] px-3 py-1 text-xs font-bold tracking-widest text-[#3B2A20] shadow">
-            LỄ TÂN · MC COFFE
-          </div>
-        </Html>
+        <RoomPlaque
+          position={[0, 1.25, 0.12]}
+          label="LỄ TÂN · MC COFFE"
+          accent="#B9783F"
+        />
       </group>
       <mesh position={[0, 1.65, 8.42]}>
         <planeGeometry args={[2.8, 1.35]} />
