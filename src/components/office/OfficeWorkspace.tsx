@@ -130,6 +130,8 @@ export default function OfficeWorkspace({
     'MC Operations sẵn sàng điều phối hoạt động cho MC Coffe.'
   );
   const timersRef = useRef<number[]>([]);
+  const requestAbortRef = useRef<AbortController | null>(null);
+  const elapsedTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const rafId = window.requestAnimationFrame(() => {
@@ -149,6 +151,10 @@ export default function OfficeWorkspace({
       window.removeEventListener('resize', onResize);
       window.clearTimeout(timer);
       timersRef.current.forEach((t) => window.clearTimeout(t));
+      if (elapsedTimerRef.current !== null) {
+        window.clearInterval(elapsedTimerRef.current);
+      }
+      requestAbortRef.current?.abort();
     };
   }, []);
 
@@ -260,24 +266,50 @@ export default function OfficeWorkspace({
 
     timersRef.current.forEach((timer) => window.clearTimeout(timer));
     timersRef.current = [];
+    if (elapsedTimerRef.current !== null) {
+      window.clearInterval(elapsedTimerRef.current);
+      elapsedTimerRef.current = null;
+    }
+    requestAbortRef.current?.abort();
+    const controller = new AbortController();
+    requestAbortRef.current = controller;
+    let timedOut = false;
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 45_000);
+    const startedAt = Date.now();
+
     setRunningPipeline(true);
     setAutopilotSteps([]);
     setActiveStepIndex(0);
     agentLocationsRef.current = { ...INITIAL_AGENT_LOCATIONS };
     setCharacterPaths({});
     selectZone(null);
-    setActivityLog('Các Agent đang phân tích yêu cầu và kiểm tra dữ liệu tồn kho...');
+    setActivityLog('Các Agent đang phân tích yêu cầu và kiểm tra dữ liệu tồn kho... (0s)');
+    elapsedTimerRef.current = window.setInterval(() => {
+      const elapsedSeconds = Math.floor((Date.now() - startedAt) / 1000);
+      setActivityLog(
+        `Các Agent đang phân tích yêu cầu và kiểm tra dữ liệu tồn kho... (${elapsedSeconds}s)`
+      );
+    }, 1000);
 
     try {
       const res = await fetch('/api/workflow/autopilot', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           action: 'start',
           request: requestText.trim(),
           requestId: crypto.randomUUID(),
         }),
       });
+      window.clearTimeout(timeoutId);
+      if (elapsedTimerRef.current !== null) {
+        window.clearInterval(elapsedTimerRef.current);
+        elapsedTimerRef.current = null;
+      }
       const json = await res.json();
       if (!res.ok) {
         if (res.status === 401 || res.status === 403) {
@@ -308,9 +340,25 @@ export default function OfficeWorkspace({
       await refreshOfficeState();
     } catch (error) {
       setRunningPipeline(false);
-      setActivityLog(
-        error instanceof Error ? error.message : 'Không thể chạy quy trình tự động.'
-      );
+      setActiveStepIndex(-1);
+      if (timedOut) {
+        setActivityLog(
+          'Quá thời gian chờ (45s) khi gọi hệ thống Agent. Vui lòng thử lại hoặc kiểm tra kết nối Gemini/Supabase.'
+        );
+      } else {
+        setActivityLog(
+          error instanceof Error ? error.message : 'Không thể chạy quy trình tự động.'
+        );
+      }
+    } finally {
+      window.clearTimeout(timeoutId);
+      if (elapsedTimerRef.current !== null) {
+        window.clearInterval(elapsedTimerRef.current);
+        elapsedTimerRef.current = null;
+      }
+      if (requestAbortRef.current === controller) {
+        requestAbortRef.current = null;
+      }
     }
   }
 
